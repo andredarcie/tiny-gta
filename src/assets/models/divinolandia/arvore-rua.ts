@@ -1,14 +1,13 @@
 import * as THREE from 'three';
 import Palmeira from './palmeira-imperial.ts';
-import {matte} from '../matte.ts';
-import {leafMat,leafMass} from './copa.ts';
+import {canopyGeometry,canopyMaterial as leafMat,bark as trunk} from './folhas.ts';
 
 // Street trees of Divinolândia's centre, as they stand on the sidewalks in Street View:
 //  - resedá (crape myrtle): small, multi-stemmed, a cloud of PINK (or white) blossom —
 //    the signature colour of the town's streets in spring/summer;
 //  - fícus / oiti: a dense dark-green rounded crown on a short thick trunk;
 //  - palmeira: the jerivá of the gardens and squares (palmeira-imperial.ts, jeriva).
-const trunk=matte({color:0x6e5a48});
+const crowns=[1,2,3].map(k=>canopyGeometry(k,20));
 const leaf=leafMat(0x46603a),ficus=leafMat(0x2f4428);
 const pink=leafMat(0xc87a9c),white=leafMat(0xe8e4e6);
 export type ArvoreKind='reseda'|'resedaBranca'|'ficus'|'palmeira';
@@ -20,7 +19,7 @@ function build(o:{kind?:ArvoreKind;h?:number;seed?:number}={}):THREE.Group{
   if(k==='ficus'){
     const t=new THREE.Mesh(new THREE.CylinderGeometry(.25,.4,2.6,7),trunk);t.position.y=1.3;g.add(t);
     for(const[x,y,z,r]of[[0,4.2,0,2.6],[1.4,3.8,.4,1.9],[-1.3,3.9,-.3,2],[.2,5.2,-.8,1.7]]){
-      const c=new THREE.Mesh(leafMass(1+(x>0?1:0),.24,2),ficus);c.scale.setScalar(r);c.position.set(x,y,z);c.castShadow=true;g.add(c);}
+      const c=new THREE.Mesh(crowns[x>0?1:0],ficus);c.scale.setScalar(r);c.position.set(x,y,z);c.castShadow=c.receiveShadow=true;g.add(c);}
     return g;
   }
   // resedá (Lagerstroemia): in the Street View frames of the squares and streets (pub-galhano,
@@ -35,8 +34,8 @@ function build(o:{kind?:ArvoreKind;h?:number;seed?:number}={}):THREE.Group{
     b.position.set(Math.cos(a)*Math.sin(tilt)*l/2,1.6+Math.cos(tilt)*l/2,Math.sin(a)*Math.sin(tilt)*l/2);b.rotation.set(Math.sin(a)*tilt,0,-Math.cos(a)*tilt);g.add(b);}
   for(let i=0;i<11;i++){
     const a=rnd()*Math.PI*2,d=.35+rnd()*.85,y=2.3+rnd()*1.3,top=y>2.9||d>.85;
-    const c=new THREE.Mesh(leafMass(1+i%3,.32,2),top&&rnd()<.75?bloom:leaf);c.scale.setScalar(.38+rnd()*.28);c.scale.y*=.8;
-    c.position.set(Math.cos(a)*d,y,Math.sin(a)*d);c.castShadow=true;g.add(c);}
+    const c=new THREE.Mesh(crowns[i%3],top&&rnd()<.75?bloom:leaf);c.scale.setScalar(.38+rnd()*.28);c.scale.y*=.8;
+    c.position.set(Math.cos(a)*d,y,Math.sin(a)*d);c.castShadow=c.receiveShadow=true;g.add(c);}
   return g;
 }
 export default {category:'Divinolândia',label:'Árvore de rua',build,variants:[

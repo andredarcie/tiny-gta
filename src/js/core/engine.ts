@@ -1,6 +1,6 @@
 import * as THREE from 'three';
+import {ContactShading} from './contact-shading.ts';
 import {EffectComposer,RenderPass,EffectPass,BloomEffect,ToneMappingEffect,ToneMappingMode,SMAAEffect,SMAAPreset} from 'postprocessing';
-import {makeClouds} from '../../assets/models/environment/clouds.ts';
 
 export const canvas=document.getElementById('game') as HTMLCanvasElement;
 export const renderer=new THREE.WebGLRenderer({canvas,antialias:true,
@@ -129,12 +129,6 @@ dlight.shadow.camera.far=420;dlight.shadow.bias=-.0004;dlight.shadow.normalBias=
 dlight.shadow.radius=3; // PCFSoft kernel spread
 scene.add(dlight);scene.add(dlight.target);
 
-export const clouds:THREE.Sprite[]=[];
-{
-  clouds.push(...makeClouds(18));
-  for(const sp of clouds)scene.add(sp);
-}
-
 // ---- Post-processing: the quality render pipeline ----------------------------------
 // The scene renders into an HDR (half-float) buffer, then ONE merged effect chain:
 //   Bloom — only HDR-bright pixels glow (neon, lit windows, lamps, headlights, muzzle
@@ -143,16 +137,22 @@ export const clouds:THREE.Sprite[]=[];
 //   AgX   — the same photographic tone mapping as the direct render (exposure from
 //           renderer.toneMappingExposure, so daynight + the Brightness setting still work).
 // No film overlays (grain, scanlines, vignette).
-// The pipeline only runs AT NIGHT (daynight.ts -> setNightBloom), when the neon glow is the
-// point. By day — or with Bloom off in the settings — the game renders straight to the
-// screen (the renderer's own AgX + MSAA), skipping the HDR buffer and every full-screen pass.
+// Desktops reuse the same depth buffer for contact shading. Coarse pointers
+// and GPUs without HDR render targets retain the direct daylight path.
 const mobilePipe=isMobileLike();
+const hdr=renderer.capabilities.isWebGL2&&renderer.extensions.has('EXT_color_buffer_float');
+const contact=hdr&&!mobilePipe?new ContactShading(camera):null;
 export const composer=new EffectComposer(renderer,{
-  frameBufferType:THREE.HalfFloatType,
+  frameBufferType:hdr?THREE.HalfFloatType:THREE.UnsignedByteType,
   multisampling:0,
 });
 composer.addPass(new RenderPass(scene,camera));
-export const bloom=new BloomEffect({
+class NightBloom extends BloomEffect {
+  override update(...args:Parameters<BloomEffect['update']>){
+    if(this.blendMode.opacity.value>0)super.update(...args);
+  }
+}
+export const bloom=new NightBloom({
   mipmapBlur:true,
   luminanceThreshold:.82,
   luminanceSmoothing:.18,
@@ -160,16 +160,18 @@ export const bloom=new BloomEffect({
   radius:.72,
 });
 const toneMap=new ToneMappingEffect({mode:ToneMappingMode.AGX});
-const effects=[bloom,new SMAAEffect({preset:mobilePipe?SMAAPreset.MEDIUM:SMAAPreset.HIGH}),toneMap];
+const effects=[...(contact?[contact]:[]),bloom,new SMAAEffect({preset:mobilePipe?SMAAPreset.MEDIUM:SMAAPreset.HIGH}),toneMap];
 export const effectPass=new EffectPass(camera,...effects);
 composer.addPass(effectPass);
 
 let bloomOn=true,night=false;
-function pipelineOn(){return bloomOn&&night;}
+function pipelineOn(){
+  return (contact!==null&&renderer.shadowMap.enabled)||(hdr&&bloomOn&&night);
+}
 // Day/night switch for the pipeline (daynight.ts, with hysteresis so dusk never flickers).
-export function setNightBloom(on:boolean){night=!!on;}
+export function setNightBloom(on:boolean){night=!!on;syncPipeline();}
 function syncPipeline(){
-  bloom.blendMode.opacity.value=bloomOn?1:0;
+  bloom.blendMode.opacity.value=night&&bloomOn?1:0;
 }
 syncPipeline();
 export function setBloomEnabled(on:boolean){bloomOn=!!on;syncPipeline();}
@@ -189,8 +191,13 @@ export function holdRendering(on:boolean){renderHeld=on;}
 export function renderFrame(dt=0){
   if(renderHeld)return;
   if(!firstRenderMarked){firstRenderMarked=true;performance.mark('tg:first-render-start');}
-  if(pipelineOn())composer.render(dt);
-  else renderer.render(scene,camera);
+  if(contact)contact.blendMode.opacity.value=renderer.shadowMap.enabled?1:0;
+  if(pipelineOn()){
+    // Preserve the profiler's frame counts across the scene and fullscreen passes.
+    const info=renderer.info,reset=info.autoReset;
+    if(reset){info.reset();info.autoReset=false;}
+    try{composer.render(dt);}finally{info.autoReset=reset;}
+  }else renderer.render(scene,camera);
   if(firstRenderMarked&&!performance.getEntriesByName('tg:first-render-end').length)performance.mark('tg:first-render-end');
 }
 // The render target the scene is drawn into. Shader programs differ between drawing to a
@@ -199,8 +206,7 @@ export function renderFrame(dt=0){
 export function sceneTarget():THREE.WebGLRenderTarget|null{
   return pipelineOn()?composer.inputBuffer:null;
 }
-// The target NOT in use right now: the pipeline flips at dusk/dawn, so the warmup compiles
-// this variant too (in the background), or the switch would recompile everything at once.
+// Also compile the fallback for changes to shadows, bloom or time of day.
 export function otherSceneTarget():THREE.WebGLRenderTarget|null{
   return pipelineOn()?null:composer.inputBuffer;
 }

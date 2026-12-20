@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {polished} from '../reflections.ts';
 import {disableVehicleLod} from './vehicle-lod.ts';
 
 // Peças e materiais de CUSTOMIZAÇÃO aplicados ao carro do jogador pela oficina
@@ -16,13 +17,13 @@ import {disableVehicleLod} from './vehicle-lod.ts';
 const paintCache=new Map<number,THREE.MeshStandardMaterial>();
 export function paintMat(color: number): THREE.MeshStandardMaterial{
   if(!paintCache.has(color))
-    paintCache.set(color,new THREE.MeshStandardMaterial({color,roughness:.3,metalness:.5}));
+    paintCache.set(color,polished({color,roughness:.21,metalness:.37},.75));
   return paintCache.get(color)!;
 }
 const hubCache=new Map<number,THREE.MeshStandardMaterial>();
 function hubMat(color: number): THREE.MeshStandardMaterial{
   if(!hubCache.has(color))
-    hubCache.set(color,new THREE.MeshStandardMaterial({color,roughness:.3,metalness:.85}));
+    hubCache.set(color,polished({color,roughness:.22,metalness:.85},1.5));
   return hubCache.get(color)!;
 }
 const carbonM=new THREE.MeshStandardMaterial({color:0x1b1d22,roughness:.45,metalness:.4});

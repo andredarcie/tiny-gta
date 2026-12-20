@@ -2,35 +2,37 @@ import * as THREE from 'three';
 import {matte} from '../matte.ts';
 import {buildToonPlayer} from './pedestrian.ts';
 
-// Rick, the forest hippie hermit (secret mission — see js/story/rick.ts). The same box
-// doll as everyone (userData.limbs + userData.mouth, so the cut-scene animates his arms
-// and mouth) with a shaggy hippie look glued on: long box mane, box beard and a red
-// headband, in greens to match a life in nature.
+// Rick, the forest hippie hermit (secret mission — see js/story/rick.ts). The same body
+// as everyone (userData.limbs + userData.mouth, so the cut-scene animates his arms and
+// mouth) with a shaggy hippie look on the head bone: a mane and a beard of soft lumps and a
+// red headband, in greens to match a life in nature.
 
 const SHIRT=0x3f7d3a, PANTS=0x33502a;   // forest green (shirt + pants)
 const HAIR=0x4a2f1a;                     // brown
 const BAND=0xc2402e;                     // red headband (hippie touch)
 
-// Boxes around the doll's box head (centre y1.66, crown 1.80, face at z .13).
+// Lumps round the head (bone-local: the crown is at y .27, the face at z .15).
 function addManeAndBeard(g: THREE.Group): void{
   const hairM=matte({color:HAIR,roughness:1});
   const mane=new THREE.Group();
-  const bx=(w:number,h:number,d:number,x:number,y:number,z:number,m:THREE.Material=hairM)=>{
-    const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);b.position.set(x,y,z);mane.add(b);
+  const lump=new THREE.IcosahedronGeometry(1,2);
+  const blob=(rx:number,ry:number,rz:number,x:number,y:number,z:number,m:THREE.Material=hairM)=>{
+    const b=new THREE.Mesh(lump,m);b.scale.set(rx,ry,rz);b.position.set(x,y,z);b.castShadow=true;mane.add(b);
   };
-  bx(.3,.08,.3, 0,1.82,0);                 // shaggy top
-  bx(.3,.5,.1, 0,1.46,-.15);               // long mane down the back
-  for(const sx of[-1,1])bx(.06,.4,.14, sx*.16,1.5,0); // side locks
-  bx(.22,.22,.08, 0,1.5,.14);              // beard
-  bx(.14,.16,.07, 0,1.34,.14);             // beard tip
-  bx(.14,.03,.03, 0,1.6,.145);             // moustache
-  bx(.29,.04,.29, 0,1.74,0, matte({color:BAND})); // headband
-  mane.traverse(o=>{if((o as THREE.Mesh).isMesh)o.castShadow=true;});
-  g.add(mane);
+  blob(.092,.05,.112, 0,.262,-.012);        // shaggy top
+  blob(.1,.2,.05, 0,.03,-.095);             // long mane down the back
+  for(const sx of[-1,1])blob(.03,.14,.05, sx*.085,.09,-.015); // side locks
+  blob(.05,.05,.03, 0,.083,.1);             // beard
+  blob(.032,.05,.024, 0,.04,.1);            // beard tip
+  for(const sx of[-1,1])blob(.016,.006,.008, sx*.013,.125,.118); // moustache
+  const band=new THREE.Mesh(new THREE.TorusGeometry(.09,.0085,6,24),matte({color:BAND}));
+  band.rotation.x=Math.PI/2;band.scale.set(.95,1.16,1);band.position.set(0,.235,-.008);band.castShadow=true;mane.add(band);
+  mane.position.set(0,-.018,.04);
+  (g.userData.limbs.head as THREE.Object3D).add(mane);
 }
 
 export function buildRick(): THREE.Group{
-  const g=buildToonPlayer({color:SHIRT,pantsColor:PANTS});
+  const g=buildToonPlayer({color:SHIRT,pantsColor:PANTS,hair:HAIR});
   addManeAndBeard(g);
   return g;
 }

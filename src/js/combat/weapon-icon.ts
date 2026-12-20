@@ -1,13 +1,12 @@
 // 2D (canvas) glyph for each weapon — SHARED by the HUD panel (js/ui/hud.ts) and the
 // selection wheel (js/combat/weapon-wheel.ts). It paints the weapon glyph CENTERED on the
 // context's current origin, filling roughly ±28px; the caller does the
-// translate/scale and clears the canvas. Neon house style: cyan→pink body sheen,
-// gold accents, dark ink outline. Each weapon has a distinct, detailed silhouette.
+// translate/scale and clears the canvas. The pale metal finish contrasts with the dark outline.
 export function paintWeaponGlyph(c: CanvasRenderingContext2D,id: string){
   const grad=c.createLinearGradient(-24,-22,24,22);
-  grad.addColorStop(0,'#8ceefb');grad.addColorStop(1,'#ff9bd1');
+  grad.addColorStop(0,'#fffdfc');grad.addColorStop(1,'#b9b8cd');
   const gold=c.createLinearGradient(-20,-22,22,24);
-  gold.addColorStop(0,'#fff1a6');gold.addColorStop(1,'#f5a63a');
+  gold.addColorStop(0,'#ffe3ed');gold.addColorStop(1,'#ec90a7');
   const dark='#09030d';
   const ink='rgba(9,3,13,.92)';
   // fill the current path with the body sheen + ink outline
@@ -18,12 +17,15 @@ export function paintWeaponGlyph(c: CanvasRenderingContext2D,id: string){
   const detail=(w=2)=>{c.strokeStyle=dark;c.lineWidth=w;};
   // generic handgun, reused by 'pistol' and the default fallback
   const drawPistol=()=>{
-    rr(-22,-12,38,9,2);body();                       // slide
-    c.fillStyle=gold;rr(13,-11,12,6,1.5);fillP();     // barrel/muzzle
-    poly(-8,-4,5,-4,-1,18,-15,18);body();             // angled grip
-    detail(2.6);c.beginPath();c.arc(-6,2,6,.1,Math.PI*.92);c.stroke(); // trigger guard
-    detail(2.2);c.beginPath();c.moveTo(-6,0);c.lineTo(-7,5);c.stroke();// trigger
-    detail(1.5);c.beginPath();c.moveTo(-19,-7.5);c.lineTo(11,-7.5);c.stroke(); // slide line
+    poly(-23,-12,-19,-12,-18,-15,-15,-15,-15,-12,18,-12,19,-14,21,-14,21,-12,24,-12,24,-4,-23,-4);
+    body();
+    poly(-21,-4,20,-4,18,0,4,0,-1,2,-5,5,-9,18,-22,18,-16,1,-21,0);
+    body();
+    detail(2);
+    c.beginPath();c.moveTo(-7,6);c.lineTo(1,6);c.lineTo(4,0);c.moveTo(-4,0);c.lineTo(-2,4);c.stroke();
+    detail(1.2);
+    for(let x=-19;x<-10;x+=3){c.beginPath();c.moveTo(x,-6);c.lineTo(x+1,-10);c.stroke();}
+    poly(-14,3,-9,3,-13,15,-18,15);c.fillStyle='#676377';c.fill();
   };
   c.lineCap='round';c.lineJoin='round';c.fillStyle=grad;c.strokeStyle=ink;
   switch(id){

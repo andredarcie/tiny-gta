@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {DIVINO} from '../../../js/core/palette.ts';
 
 // Procedural canvas textures for Divinolândia's surfaces — the photoreal art direction's
 // material detail (grain, wear, joints, weathering), painted in code from what the town's
@@ -42,6 +43,88 @@ export function stoneTexture():THREE.CanvasTexture{
     }
   });
 }
+// A spray of pointed leaves on thin offshoots. Cut out the space between
+// the leaves so that the garden's metalwork shows through the branches.
+export function folhinhaTexture():THREE.CanvasTexture{
+  return make('folhinha',128,(ctx,s)=>{
+    const r=rng(123),c=DIVINO.casaRosa;
+    ctx.translate(s/2,s-3);
+    for(let b=0;b<7;b++){
+      ctx.save();
+      ctx.rotate((b-3)*.25+r()*.18);
+      const height=99-13*Math.abs(b-3)+r()*9;
+      ctx.strokeStyle=c.leaf;ctx.lineWidth=1.6;
+      ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(0,-height);ctx.stroke();
+      for(let i=0;i<11;i++){
+        ctx.save();ctx.translate(0,-height*(.17+i*.08));
+        ctx.rotate((i%2?-1:1)*(.58+r()*.89));
+        const len=12+12*r();
+        const g=ctx.createLinearGradient(-4,0,4,0);
+        g.addColorStop(0,c.leaf);g.addColorStop(.5,c.newLeaf);g.addColorStop(.56,DIVINO.forest);
+        g.addColorStop(1,c.leaf);
+        ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(0,0);
+        ctx.bezierCurveTo(-6,-4,-6,-len*.78,0,-len);
+        ctx.bezierCurveTo(5,-len*.8,6,-3,0,0);ctx.fill();
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+  });
+}
+
+// The tightly fitted, warm quartzite facing on José Augusto Machado. Cut each
+// slab against the perpendicular bisectors of its neighbours, including across
+// the tile boundary. Thin shared joints leave no holes between the stones.
+export function quartzitoTexture():THREE.CanvasTexture{
+  return make('quartzito',512,(ctx,size)=>{
+    type Point=[number,number];
+    const r=rng(248),n=10,pitch=size/n,{stone,mortar}=DIVINO.casaRosa;
+    const cells=Array.from({length:n*n},()=>({x:r(),y:r(),color:stone[Math.floor(r()*stone.length)]}));
+    const cell=(i:number,j:number)=>cells[((i+n)%n)+((j+n)%n)*n];
+    ctx.fillStyle=mortar;ctx.fillRect(0,0,size,size);
+    for(let i=-1;i<=n;i++)for(let j=-1;j<=n;j++){
+      const a=cell(i,j);
+      let poly:Point[]=[[-2,-2],[2,-2],[2,2],[-2,2]];
+      for(let u=-2;u<=2;u++)for(let v=-2;v<=2;v++){
+        if(!u&&!v)continue;
+        const b=cell(i+u,j+v),dx=u+b.x-a.x,dy=v+b.y-a.y;
+        const dist=([x,y]:Point)=>x*dx+y*dy-(dx*dx+dy*dy)/2;
+        const cut:Point[]=[];
+        for(let p=0;p<poly.length;p++){
+          const from=poly[p],to=poly[(p+1)%poly.length],d0=dist(from),d1=dist(to);
+          if(d0<=0)cut.push(from);
+          if((d0>0)!==(d1>0)){
+            const t=d0/(d0-d1);
+            cut.push([from[0]+(to[0]-from[0])*t,from[1]+(to[1]-from[1])*t]);
+          }
+        }
+        poly=cut;
+      }
+      ctx.save();ctx.translate((i+a.x)*pitch,(j+a.y)*pitch);
+      ctx.beginPath();
+      for(const [x,y] of poly)ctx.lineTo(x*pitch,y*pitch);
+      ctx.closePath();ctx.fillStyle=a.color;ctx.fill();
+      ctx.strokeStyle=mortar;ctx.lineWidth=1.48;ctx.stroke();
+      ctx.clip();
+      const wash=ctx.createLinearGradient(-18,-25,12,24);
+      wash.addColorStop(0,'#fff3da38');wash.addColorStop(1,'#57403324');
+      ctx.fillStyle=wash;ctx.fillRect(-80,-80,160,160);
+      ctx.rotate((a.y-.5)*2);
+      for(let k=0;k<60;k++){
+        ctx.fillStyle=k%2?'#f4eee51b':'#66472b12';
+        ctx.fillRect(r()*96-56,r()*88-44,r()*21,1+r()*5);
+      }
+      ctx.restore();
+    }
+    const pixels=ctx.getImageData(0,0,size,size);
+    for(let i=0;i<pixels.data.length;i+=4){
+      const grain=r()*39-19;
+      for(let c=0;c<3;c++)pixels.data[i+c]+=grain;
+    }
+    ctx.putImageData(pixels,0,0);
+  });
+}
+
 // Paralelepípedo: grey-brown granite blocks laid in staggered courses across the street, each
 // with a sunlit top, worn rounded edges and a shadowed lower side, and earth or moss in some
 // joints. 1 tile = 2 m.
@@ -134,7 +217,60 @@ export function vidroTexture():THREE.CanvasTexture{
 }
 // Sidewalk pavings seen on the street: ceramic tiles, irregular stone, cement, and the
 // black-and-white "mosaico" wave of the old corners. 1 tile = 1 m.
-export function calcadaTexture(kind:'ceramica'|'pedra'|'cimento'|'mosaico'|'ladrilho'):THREE.CanvasTexture{
+export function manchaTexture():THREE.CanvasTexture{
+  return make('mancha248',128,(c,s)=>{
+    const r=rng(742);
+    for(let i=0;i<1800;i++){
+      const x=r(),y=r()**2*(.12+.7*Math.sin(7*x)**4);
+      c.fillStyle='rgba(57,49,43,.13)';
+      c.fillRect(x*s,s-y*s-2,r()*3,1+r()*5);
+    }
+  });
+}
+
+export function rendaTexture():THREE.CanvasTexture{
+  return make('renda248',96,(c,s)=>{
+    c.fillStyle='#b9b3aa';c.fillRect(0,0,s,s);
+    c.strokeStyle='#fffcf4';c.lineWidth=5;
+    for(let i=0;i<8;i++){
+      c.save();c.translate(48,48);c.rotate(i*Math.PI/4);
+      c.beginPath();c.ellipse(0,22,7,18,0,0,Math.PI*2);c.stroke();c.restore();
+    }
+    c.strokeRect(0,0,s,s);
+  });
+}
+
+function ladrilhoFloral(c:CanvasRenderingContext2D,s:number):void{
+  const r=rng(248),w=s/8;
+  c.fillStyle='#c49973';c.fillRect(0,0,s,s);
+  for(let j=0;j<8;j++)for(let i=0;i<8;i++){
+    c.save();c.translate((i+.5)*w,(j+.5)*w);
+    const strip=j===3||j===4;
+    if(strip){c.fillStyle='#d0c8b8';c.fillRect(-w/2,-w/2,w,w);}
+    c.strokeStyle=strip?'#a79b88':'#89664b';c.lineWidth=1;
+    c.strokeRect(-w/2,-w/2,w,w);
+    for(let v=0;v<8;v++){
+      c.beginPath();
+      if(strip){c.moveTo(-w/2+v*w/8,-w/2);c.lineTo(-w/2+v*w/8,w/2);}
+      else{
+        c.rotate(Math.PI/4);
+        c.ellipse(0,.27*w,w*.065,w*.183,0,0,2*Math.PI);
+        c.moveTo(3,0);c.arc(0,0,3,0,Math.PI*2);
+      }
+      c.stroke();
+    }
+    c.restore();
+  }
+  const data=c.getImageData(0,0,s,s);
+  for(let i=0;i<data.data.length;i+=4){
+    const f=38*r()-19;
+    for(let j=0;j<3;j++)data.data[i+j]+=f;
+  }
+  c.putImageData(data,0,0);
+}
+
+export function calcadaTexture(kind:'ceramica'|'pedra'|'cimento'|'mosaico'|'ladrilho'|'floral'):THREE.CanvasTexture{
+  if(kind==='floral')return make('floral248',512,ladrilhoFloral);
   return make('calcada-'+kind,256,(x,s)=>{
     const r=rng(kind.length*13);
     if(kind==='pedra'){

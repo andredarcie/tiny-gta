@@ -18,7 +18,7 @@ import {openWheel,closeWheel,wheelScroll,wheelPointerDelta} from '@/combat/weapo
 import {toggleModelViewer,closeModelViewer} from '@/ui/model-viewer.ts';
 import {applySave,loadLocalSave,startLocalSave} from '@/core/save.ts';
 import {MiniGame} from '@/activities/minigame.ts';
-import {openPauseMenu,closePauseMenu,pauseBack} from '@/ui/pause-menu.ts';
+import {openPauseMenu,closePauseMenu,pauseBack,navigatePauseMenu} from '@/ui/pause-menu.ts';
 import {applySettings} from '@/core/settings.ts';
 
 const gameCanvas=(): HTMLElement | null=>document.getElementById('game');
@@ -108,15 +108,23 @@ export function openFullMap(): void {
   if(!state.started||state.mode==='cut'||state.dlgActive||state.cine
     ||state.viewerOpen||state.tvActive||state.paused)return;
   state.mapOpen=true;
-  resetInput(true); // não deixa input preso enquanto o mapa está aberto
+  resetInput(true); // keep no movement keys stuck while the map is open
+  const fmLoc=document.getElementById('fm-location');
+  if(fmLoc)fmLoc.textContent=document.getElementById('location')?.textContent||'Divinolândia';
+  const fmClock=document.getElementById('fm-clock');
+  if(fmClock)fmClock.textContent=document.getElementById('clock')?.textContent||'';
+  const fmCash=document.getElementById('fm-cash');
+  if(fmCash)fmCash.textContent=document.getElementById('money')?.textContent||'';
   fullmapEl()?.classList.add('open');
-  document.body.classList.add('map-open'); // esconde os controles de toque
+  fullmapEl()?.setAttribute('aria-hidden','false');
+  document.body.classList.add('map-open'); // hide touch controls behind the map
   drawFullMap();
 }
 export function closeFullMap(): void {
   if(!state.mapOpen)return;
   state.mapOpen=false;
   fullmapEl()?.classList.remove('open');
+  fullmapEl()?.setAttribute('aria-hidden','true');
   document.body.classList.remove('map-open');
 }
 export function toggleFullMap(): void { state.mapOpen?closeFullMap():openFullMap(); }
@@ -186,7 +194,7 @@ export function startGameFromUserGesture(opts: {mobile?: boolean}={}): void {
     fs?.catch?.(()=>{});
     const orient=screen.orientation?.lock?.('landscape');
     orient?.catch?.(()=>{});
-  }else lockPointer();
+  }else if(navigator.userActivation?.isActive!==false)lockPointer();
   setMissionHUD();
   message(mobile?'PEGUE O OPALA ROSA':'PEGUE O OPALA ROSA - APERTE E','var(--gold)');
 }
@@ -266,6 +274,12 @@ export function setupInput(): void {
   });
 
   addEventListener('keydown',(e: KeyboardEvent)=>{
+    if(state.paused){
+      if(e.code==='Escape'){if(!pauseBack())performPauseToggle();return;}
+      if(e.code==='KeyP'){performPauseToggle();return;}
+      navigatePauseMenu(e);
+      return;
+    }
     // Typing in a text field: don't capture global shortcuts.
     const t=e.target as (HTMLElement | null);
     if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.isContentEditable))return;
@@ -314,14 +328,6 @@ export function setupInput(): void {
     if(state.wheelOpen){if(e.code==='Escape')closeWheel(false);return;}
     // Mapa completo aberto: só M/Esc o fecham; o resto dos atalhos fica congelado
     if(state.mapOpen){if(e.code==='KeyM'||e.code==='Escape')closeFullMap();return;}
-    // Pause menu open: Esc backs out of a sub-panel (or unpauses at the main menu),
-    // P toggles pause, and every other shortcut is swallowed so gameplay keys are
-    // inert while the menu is up.
-    if(state.paused){
-      if(e.code==='Escape'){if(!pauseBack())performPauseToggle();return;}
-      if(e.code==='KeyP'){performPauseToggle();return;}
-      return;
-    }
     if(e.code==='KeyM'){toggleFullMap();return;}
     if(e.code==='KeyP'){performPauseToggle();return;}
     if(e.code==='KeyF'&&e.shiftKey){performFullscreenToggle();return;}

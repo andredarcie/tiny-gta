@@ -1,4 +1,4 @@
-import carModel from './car.ts';
+import {carRig} from './car.ts';
 import * as THREE from 'three';
 import {addVehicleLod} from './vehicle-lod.ts';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -571,7 +571,7 @@ function wheelGroup():THREE.Group{
 }
 
 function buildHilux({color=0xaeb2b5}: {color?: number}={}): THREE.Group{
-  const g=carModel.build({color}); // the full car rig in the requested colour (NOT added to the scene)
+  const g=carRig(color); // the full car rig in the requested colour (NOT added to the scene)
   const body=g.userData.dentable[0] as THREE.Mesh;
   const paint=body.material as THREE.Material;
 

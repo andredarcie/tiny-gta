@@ -13,10 +13,10 @@
 //   refs.addBloodPool(x,z,size?)          — a pool of blood that spreads on the ground
 // updateGore(dt) is pumped from updateWeapons() every frame.
 //
-// The ped is ONE merged SkinnedMesh of boxes, each box rigidly bound to a bone
+// The ped is ONE SkinnedMesh, its skin bound to the bones
 // (assets/models/characters/pedestrian.ts). Dismemberment = collapse that bone to scale
 // ~0 (animatePed/poseAiming only ever set bone .rotation, so the collapse persists) and
-// fling a box gib built from the same colours. Npc.restoreLimbs() undoes it on revival.
+// fling a rounded gib built from the same colours. Npc.restoreLimbs() undoes it on revival.
 //
 // Everything blood is InstancedMesh pools (a few draw calls total, whatever the carnage).
 // ============================================================================
@@ -137,7 +137,7 @@ interface Gib{g:THREE.Object3D;vx:number;vy:number;vz:number;rx:number;ry:number
 const gibs:Gib[]=[];
 const MAX_GIBS=70;
 const GIB_LIFE=25;          // seconds a severed part stays on the ground before fading
-const boxG=new THREE.BoxGeometry(1,1,1);
+const boxG=new THREE.IcosahedronGeometry(.56,2);        // rounded flesh, scaled to each piece
 const matCache=new Map<number,THREE.MeshStandardMaterial>();
 // Gib materials are shared per colour (never disposed; the palette is small).
 function gibMat(c:number):THREE.MeshStandardMaterial{

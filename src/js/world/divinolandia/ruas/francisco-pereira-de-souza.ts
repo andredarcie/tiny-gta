@@ -285,10 +285,7 @@ export const LOTS:Lot[]=[
   L('S',596,602,{wall:'#f2f0ea',roof:'hip',roofColor:T,setback:2,front:{h:.6,c:'#c97a5a',rail:{h:1.2,c:'#8f9094',style:'bars'}},
     open:[{t:'window',x:0,w:1.8,shutters:'#7a8a9a'}]}),
   // --- José Augusto Machado → São Vicente de Paula (the pink corner house: jose-augusto-machado.ts)
-  // beige house behind a stone-clad wall with a lattice fence
-  L('S',622,630,{wall:'#d8c4b0',roof:'flat',fascia:W,eave:.6,setback:2.5,front:{h:1.2,c:'#b8a284',style:'stone',rail:{h:.8,c:'#e8e4dc',style:'lattice'}},
-    panels:[{x:-3.4,w:1.2,stone:true}],open:[{t:'window',x:-.6,w:1.6,shutters:'#ece6d6',frame:W},{t:'window',x:2.4,w:1.4,frame:W}]}),
-  L('S',630,636,{wall:'#d8c4b0',roof:'flat',parapet:true,open:[{t:'garage',x:0,w:2.8,c:'#ece6d6'}]}),
+  // fps-S-620 and fps-S-628 show the side wing and second garage of the same corner lot.
   // a wall clad in brick tiles with a dark brown gate, beige houses behind
   muro('S',636,644,'#c9895a',2.4,{front:{h:2.4,c:'#c9895a',gates:[{t:'gate',x:1,w:3,c:'#3a2a24'}]},behind:{w:6,d:8,at:3,roofColor:T,wall:'#d8c4b0'}}),
   L('S',644,651,{wall:'#d8d0c4',roof:'gable',roofColor:T,setback:2,front:{h:2,c:'#c9b8a4',gates:[{t:'door',x:0,w:1,c:'#3a2a24'}]},
@@ -313,6 +310,6 @@ export const SPEC:StreetSpec={
   keepOut:[
     {side:'S',s0:23,s1:58.5,why:'the warehouse of the diesel workshop (galpoes.ts)'},
     {side:'S',s0:455.9,s1:543.6,why:'the Matriz squares (praca-ladislau.ts, praca-alcindo.ts)',walk:false},
-    {side:'S',s0:606.1,s1:622,why:'the pink corner house (casa-rosa-esquina.ts, ruas/extras.ts)'},
+    {side:'S',s0:606.1,s1:636,why:'the pink corner house (casa-rosa-esquina.ts, ruas/extras.ts)'},
   ],
 };

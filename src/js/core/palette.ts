@@ -89,6 +89,13 @@ export const DIVINO={
   // centre lines, off-white edge lines and zebras
   paintYellow:'#cba268', paintWhite:'#d0d5ce',
   kerb:'#b9b4aa',             // concrete kerbs and gutters (meio-fio, sarjeta)
+  // José Augusto Machado 248. Street View, Nov 2024, fps-S-620/628. The shaded
+  // plaster (#b6a699) and steel (#bbb099) are balanced against the white surrounds.
+  casaRosa:{
+    plaster:'#e4cfd0',recess:'#cab5af',trim:'#faf7ef',steel:'#f5eedc',aluminium:'#b6b1a4',
+    mortar:'#534c47',stone:['#b8aea2','#988e80','#b1aca2','#cfc5af','#838287','#a29587','#8d8c86'],
+    glass:'#333836',pot:'#925f46',rose:'#db7588',yellow:'#f8b925',leaf:'#365329',newLeaf:'#58743e',
+  },
   dirtRoad:'#a48f84',        // dry terra roxa: pale rosy beige when trodden (#a99a92)
   pasture:'#52673a', pastureDry:'#727250', forest:'#2c3d27', soil:'#8a5e4a', rock:'#7d786e',
   coffee:0x324a2a, coffeeLight:0x3f5a33,

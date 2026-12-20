@@ -3,7 +3,7 @@
 // keyed by its OSM name; each builder places its models (in a keepOut stretch of the
 // street spec) and returns how many lots it built.
 import * as THREE from 'three';
-import CasaRosa,{ROSA_SOLIDS} from '../../../../assets/models/divinolandia/casa-rosa-esquina.ts';
+import CasaRosa,{ROSA_GATE,ROSA_SOLIDS} from '../../../../assets/models/divinolandia/casa-rosa-esquina.ts';
 import {addObb} from '../collide.ts';
 import {RUA as JAM,ROSA_AT} from './jose-augusto-machado.ts';
 import JardimCapivara,{CAPIVARA_SOLIDS} from '../../../../assets/models/divinolandia/jardim-capivara.ts';
@@ -40,9 +40,13 @@ export function placeModel(ctx:ExtrasCtx,g:THREE.Object3D,cx:number,cz:number,th
 export const EXTRAS:Record<string,(ctx:ExtrasCtx)=>number>={
   // the pink corner house: SW corner of Francisco Pereira de Souza (west of it, south of JAM)
   [JAM]:ctx=>{
-    const f=ctx.along(ROSA_AT-1),[nx,nz]=ctx.normal(f,'S'),{hw,crossHw,sidewalk}=ctx;
+    const f=ctx.along(ROSA_AT),[nx,nz]=ctx.normal(f,'S'),{hw,crossHw,sidewalk}=ctx;
     const cx=f.x+nx*(hw+sidewalk)-f.ux*(crossHw+sidewalk),cz=f.z+nz*(hw+sidewalk)-f.uz*(crossHw+sidewalk);
-    placeModel(ctx,CasaRosa.build(),cx,cz,Math.atan2(-f.uz,f.ux),ROSA_SOLIDS);   // model +x = east, +z = south
+    const house=CasaRosa.build(),angle=Math.atan2(f.uz,f.ux);
+    placeModel(ctx,house,cx,cz,-angle,ROSA_SOLIDS);
+    const {x0,z0,x1,z1,top}=ROSA_GATE,mx=(x0+x1)/2,mz=(z0+z1)/2;
+    addObb(cx+mx*f.ux+mz*nx,cz+mx*f.uz+mz*nz,Math.hypot(x1-x0,z1-z0),.06,
+      angle+Math.atan2(z1-z0,x1-x0),house.position.y+top);
     return 1;
   },
   // nº 667: the capybara statue and the plants in front of the house, in the lot's own

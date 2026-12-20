@@ -6,7 +6,7 @@ import {calcadaTexture} from './texturas.ts';
 // road behind a concrete kerb (meio-fio), each lot's stretch in its owner's paving (ceramic
 // tiles, irregular stone, plain cement, black-and-white mosaic, red hydraulic tiles), as
 // seen in Street View. Strips follow the kerb line and read the ground height per vertex.
-export type Paving='ceramica'|'pedra'|'cimento'|'mosaico'|'ladrilho';
+export type Paving='ceramica'|'pedra'|'cimento'|'mosaico'|'ladrilho'|'floral';
 const mats=new Map<Paving,THREE.Material>();
 const pav=(k:Paving):THREE.Material=>{let m=mats.get(k);if(!m){m=matte({map:calcadaTexture(k),polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3});mats.set(k,m);}return m;};
 const kerbM=matte({color:'#bdb8ad'});
@@ -17,6 +17,7 @@ export function makeSidewalks(strips:{pts:[number,number][];nx:number[];nz:numbe
   const by=new Map<Paving,{p:number[];uv:number[]}>(),kerb:number[]=[];
   for(const s of strips){
     let a=by.get(s.k);if(!a){a={p:[],uv:[]};by.set(s.k,a);}
+    let station=0;
     for(let i=1;i<s.pts.length;i++){
       const q=[i-1,i].map(j=>{
         const[x,z]=s.pts[j],ox=x+s.nx[j]*s.w,oz=z+s.nz[j]*s.w;
@@ -28,7 +29,14 @@ export function makeSidewalks(strips:{pts:[number,number][];nx:number[];nz:numbe
       // in the other direction) came out dark
       const up=(B.k[2]-A.k[2])*(B.o[0]-A.k[0])-(B.k[0]-A.k[0])*(B.o[2]-A.k[2])>0;
       const tri=up?[A.k,B.k,B.o,A.k,B.o,A.o]:[A.k,B.o,B.k,A.k,A.o,B.o];
-      for(const v of tri){a.p.push(...v);a.uv.push(v[0],v[2]);}              // planar world uv (1 tile = 1 m)
+      // Keep the light band of floral tiles parallel to the kerb.
+      const length=Math.hypot(B.k[0]-A.k[0],B.k[2]-A.k[2]);
+      for(const v of tri){
+        a.p.push(...v);
+        if(s.k==='floral')a.uv.push((station+(v===B.k||v===B.o?length:0))/s.w,v===A.o||v===B.o?1:0);
+        else a.uv.push(v[0],v[2]);
+      }
+      station+=length;
       // kerb face (road side), its front toward the road (away from the lots: -n)
       const ex=B.r[0]-A.r[0],ey=B.r[1]-A.r[1],ez=B.r[2]-A.r[2],fx=B.k[0]-A.r[0],fy=B.k[1]-A.r[1],fz=B.k[2]-A.r[2];
       const cx=ey*fz-ez*fy,cz=ex*fy-ey*fx,toRoad=cx*s.nx[i]+cz*s.nz[i]<0;

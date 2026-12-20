@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import {scene,camera} from '@/core/engine.ts';
 import {trackStatic,type StaticCategory} from '@/core/render-census.ts';
 import {refs} from '@/core/state.ts';
+import {RADAR_H,RADAR_W,type RadarView} from '@/ui/radar.ts';
 import {setDivinoTerrain} from '@/core/terrain.ts';
 import {player,playerCar,idleCars,cameraRig} from '@/actors/player.ts';
 import {message} from '@/ui/hud.ts';
@@ -32,6 +33,7 @@ import {makeStreets,makeWater,STREET_LIFT,type StreetLine} from '../../../assets
 import {addCasa,finalizeCasas,casaTop,EAVE,type CasaSpec} from '../../../assets/models/divinolandia/casa.ts';
 import {makeTrees,makeCoffee} from '../../../assets/models/divinolandia/vegetacao.ts';
 import {makeSurface,makeWall,makeTomb,makeGoal,type Surface} from '../../../assets/models/divinolandia/praca.ts';
+import {streetLight,treeShade,collectLighting} from '../../../assets/models/divinolandia/superficies.ts';
 import {makePostes,makePoleWires} from '../../../assets/models/divinolandia/poste.ts';
 import Hospital,{HOSP_FOOT,HOSP_LOT} from '../../../assets/models/divinolandia/hospital-regional.ts';
 import HospitalAnexo,{ANNEX_FOOT,ANNEX_LOT} from '../../../assets/models/divinolandia/hospital-anexo.ts';
@@ -41,7 +43,7 @@ import Placa from '../../../assets/models/divinolandia/placa.ts';
 import Predio from '../../../assets/models/divinolandia/predio-publico.ts';
 import Prefeitura,{PREF_FOOT} from '../../../assets/models/divinolandia/prefeitura.ts';
 import {buildEuclidesSchool,EUCLIDES_SITE} from '../../../assets/models/divinolandia/escola-euclides.ts';
-import Igreja,{IGREJA_FOOT} from '../../../assets/models/divinolandia/igreja-matriz.ts';
+import Igreja,{IGREJA_FOOT,setChurchFrame} from '../../../assets/models/divinolandia/igreja-matriz.ts';
 import PracaAlcindo,{ALCINDO} from '../../../assets/models/divinolandia/praca-alcindo.ts';
 import PracaLadislau,{LADISLAU,MATRIZ_AT} from '../../../assets/models/divinolandia/praca-ladislau.ts';
 import {CORETO_R} from '../../../assets/models/rural/coreto.ts';
@@ -84,7 +86,10 @@ const w=(p:number[]):P2=>[p[0]+DIV_OX,p[1]+DIV_OZ];
 function placeStatic(obj:THREE.Object3D,category:StaticCategory='landmarks'):THREE.Group{
   const root=new THREE.Group();root.add(obj);
   root.updateMatrixWorld(true);
-  root.traverse(o=>{if(o!==root){o.matrixAutoUpdate=false;o.updateMatrix();}});
+  root.traverse(o=>{
+    if(o instanceof THREE.Mesh)collectLighting(o);
+    if(o!==root){o.matrixAutoUpdate=false;o.updateMatrix();}
+  });
   mergeStatic(root,new Set(),{vertexColors:true});
   splitDetail(root);                      // the fine detail drawn only near the camera (detail-lod.ts)
   root.matrixAutoUpdate=false;scene.add(trackStatic(category,root));
@@ -323,7 +328,7 @@ export function buildDivinolandia():void{
     const Ld=square(LADISLAU);
     const gl=PracaLadislau.build({groundAt:Ld.at});gl.position.set(Ld.ox,Ld.y0,Ld.oz);gl.rotation.y=Ld.th;placeStatic(gl);
     const[cx,cz]=Ld.world(MATRIZ_AT.u,MATRIZ_AT.v),fy=SITE_FLOOR.matriz;
-    const church=Igreja.build();church.position.set(cx,fy,cz);church.rotation.y=Ld.th;placeStatic(church);
+    const church=Igreja.build();church.position.set(cx,fy,cz);church.rotation.y=Ld.th;setChurchFrame(church);placeStatic(church);
     for(const[bx,bz,bw,bd,ht]of IGREJA_FOOT)obbFromModel(cx,cz,Ld.th,bx,bz,bw,bd,fy+ht);
   }
 
@@ -479,6 +484,16 @@ export function buildDivinolandia():void{
   }
   for(const g of finalizeCasas()){scene.add(trackStatic('houses',g));cullGroups.push({g,r:1100});}
 
+  // Capture all surveyed downtown houses, shops, public buildings, and sheds for 3D radar & map rendering.
+  extraMapBlocks=[
+    ...surveyedLots.map(s=>({cx:s.x,cz:s.z,w:s.width,d:s.depth,rot:s.rotation,h:7.8,landmark:false})),
+    ...lojas.map(p=>({cx:p.x-p.nx*p.d/2+DIV_OX,cz:p.z-p.nz*p.d/2+DIV_OZ,w:p.w,d:p.d,rot:Math.atan2(p.uz,p.ux),h:8.5,landmark:false})),
+    ...PUB_SOLIDS.map(([x,z,width,depth,rotation])=>({cx:x+DIV_OX,cz:z+DIV_OZ,w:width,d:depth,rot:rotation,h:11.5,landmark:true})),
+    ...galpoes.map(({spec})=>({cx:spec.c[0]+DIV_OX,cz:spec.c[1]+DIV_OZ,w:spec.w,d:spec.d,rot:spec.rot,h:9.5,landmark:false})),
+  ];
+  atlas=null;
+  radarCache=null;
+
   // ---------- utility poles along inhabited streets ----------
   const poleRoutes=planRoadPoles({
     roads:lines.map((line,index)=>{
@@ -497,6 +512,7 @@ export function buildDivinolandia():void{
     surveyedStreets:[...SURVEYED],
   }).map(route=>route.map(site=>({...site,y:H(site.x,site.z)})));
   const poles=poleRoutes.flat();
+  for(const pole of poles)streetLight(pole.x+2.2*Math.sin(pole.r),pole.z+2.2*Math.cos(pole.r));
   scene.add(trackStatic('otherStatic',makePostes(poles)),trackStatic('otherStatic',makePoleWires(poleRoutes)));
   for(const pole of poles)addObb(pole.x,pole.z,.36,.36,0,pole.y+10.5);
 
@@ -519,6 +535,7 @@ export function buildDivinolandia():void{
     trees.push(...rt);
     for(const g of makeRiverBank(bank)){scene.add(trackStatic('vegetation',g));cullGroups.push({g,r:520});}
   }
+  for(const t of trees)treeShade(t.x,t.z,t.s);
   for(const g of makeTrees(trees)){scene.add(trackStatic('vegetation',g));cullGroups.push({g,r:900});}
   const cof:{x:number;y:number;z:number;s:number;r:number}[]=[];
   for(let i=0;i<D.coffee.length;i+=3){
@@ -683,12 +700,123 @@ function streetSpots(lines:StreetLine[],cx:number,cz:number,n:number):{x:number;
   }
   cand.sort((a,b)=>a.d-b.d);
   const out:{x:number;z:number;h:number}[]=[];
-  for(const c of cand){if(c.d<25)continue;if(out.every(o=>Math.hypot(o.x-c.x,o.z-c.z)>14))out.push(c);if(out.length>=n)break;}
+  // The cab rank and the parked bikes already occupy some of these bays.
+  const occupied=idleCars.filter(car=>car!==playerCar).map(car=>car.g.position);
+  for(const c of cand){
+    if(c.d<25||occupied.some(o=>Math.hypot(o.x-c.x,o.z-c.z)<6.2))continue;
+    if(out.every(o=>Math.hypot(o.x-c.x,o.z-c.z)>14))out.push(c);
+    if(out.length>=n)break;
+  }
   return out;
 }
 
-// Radar atlas: streets, river, plazas and houses pre-drawn once at 0.6 px/m; the HUD
-// blits the visible window (same contract as its own atlases).
+// GTA VI-inspired cartography palette shared by the 3D minimap and the full map.
+const MAP_LAND='#15192a';
+const MAP_PARK='#11664a';
+const MAP_PARK_EDGE='#1c8562';
+const MAP_WATER_GLOW='#292d66';
+const MAP_WATER='#3b428c';
+const MAP_ROAD_CASE='#0c0f1c';
+const MAP_ROAD_PAVED='#9ea1b4';
+const MAP_ROAD_CENTER='#bfc2d1';
+const MAP_ROAD_DIRT='#50566e';
+const MAP_BLDG_SHADOW='rgba(6,8,16,.48)';
+const MAP_BLDG_SIDE_DARK='#232940';
+const MAP_BLDG_SIDE_LIT='#353e5c';
+const MAP_BLDG_ROOF='#4b5470';
+const MAP_BLDG_ROOF_EDGE='#697599';
+const MAP_LANDMARK_ROOF='#606a8d';
+
+interface RadarPoly { pts: P2[]; minX: number; maxX: number; minZ: number; maxZ: number; }
+interface RadarLine { pts: P2[]; hw: number; paved: boolean; minX: number; maxX: number; minZ: number; maxZ: number; }
+interface RadarBlock { cx: number; cz: number; corners: [P2,P2,P2,P2]; h: number; landmark: boolean; r: number; }
+interface RadarCache { parks: RadarPoly[]; waters: RadarLine[]; roads: RadarLine[]; blocks: RadarBlock[]; }
+
+interface ExtraMapBlock { cx: number; cz: number; w: number; d: number; rot: number; h: number; landmark: boolean; }
+let extraMapBlocks: ExtraMapBlock[] = [];
+let radarCache: RadarCache | null = null;
+function makeBBox(pts: P2[]): { minX: number; maxX: number; minZ: number; maxZ: number } {
+  let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity;
+  for(const [x,z] of pts){if(x<minX)minX=x;if(x>maxX)maxX=x;if(z<minZ)minZ=z;if(z>maxZ)maxZ=z;}
+  return {minX,maxX,minZ,maxZ};
+}
+function boxCornersWorld(cx: number,cz: number,w: number,d: number,rot: number): [P2,P2,P2,P2] {
+  const cs=Math.cos(rot),sn=Math.sin(rot),hw=w/2,hd=d/2;
+  // Ordered consistently in world (x, z) so outward face normals are deterministic.
+  return [
+    [cx-hw*cs+hd*sn, cz-hw*sn-hd*cs],
+    [cx+hw*cs+hd*sn, cz+hw*sn-hd*cs],
+    [cx+hw*cs-hd*sn, cz+hw*sn+hd*cs],
+    [cx-hw*cs-hd*sn, cz-hw*sn+hd*cs],
+  ];
+}
+function buildRadarCache(): RadarCache {
+  const parks: RadarPoly[]=[];
+  for(const p of [...D.plazas,...D.areas]){
+    const pts=p.pts.map(([x,z]): P2=>[x+DIV_OX,z+DIV_OZ]);
+    if(pts.length<3)continue;
+    parks.push({pts,...makeBBox(pts)});
+  }
+  const waters: RadarLine[]=[];
+  for(const wt of D.waters){
+    const pts=wt.pts.map(([x,z]): P2=>[x+DIV_OX,z+DIV_OZ]);
+    if(pts.length<2)continue;
+    waters.push({pts,hw:wt.hw,paved:false,...makeBBox(pts)});
+  }
+  const roads: RadarLine[]=[];
+  for(const r of D.roads){
+    const pts=r.pts.map(([x,z]): P2=>[x+DIV_OX,z+DIV_OZ]);
+    if(pts.length<2)continue;
+    roads.push({pts,hw:r.hw,paved:!!r.p,...makeBBox(pts)});
+  }
+  const blocks: RadarBlock[]=[];
+  const pushBlock=(lx: number,lz: number,w: number,d: number,rot: number,h: number,landmark: boolean)=>{
+    const cx=lx+DIV_OX,cz=lz+DIV_OZ;
+    blocks.push({cx,cz,corners:boxCornersWorld(cx,cz,w,d,rot),h,landmark,r:Math.hypot(w,d)/2});
+  };
+  for(const h of D.houses){
+    const [x,z,hw,hd,rot,fl]=h;
+    pushBlock(x,z,hw,hd,rot,fl>1?10.5:6.4,false);
+  }
+  for(const b of D.buildings){
+    pushBlock(b.cx,b.cz,Math.max(8,b.w),Math.max(8,b.d),b.rot,12.5,true);
+  }
+  for(const eb of extraMapBlocks){
+    blocks.push({cx:eb.cx,cz:eb.cz,corners:boxCornersWorld(eb.cx,eb.cz,eb.w,eb.d,eb.rot),h:eb.h,landmark:eb.landmark,r:Math.hypot(eb.w,eb.d)/2});
+  }
+  const L=D.landmarks;
+  // Igreja Matriz (nave + taller bell tower) and Hospital Regional stand out in 3D.
+  pushBlock(L.matriz.cx,L.matriz.cz,18,30,L.matriz.rot||0,16,true);
+  pushBlock(L.matriz.cx-7,L.matriz.cz-10,6.5,6.5,L.matriz.rot||0,27,true);
+  pushBlock(L.hospital[0],L.hospital[1],32,22,0,13.5,true);
+  return {parks,waters,roads,blocks};
+}
+
+// Clip a 2D polyline segment against the near plane v <= maxV in radar-local ground coordinates.
+function clipNearSeg(u0:number,v0:number,u1:number,v1:number,maxV:number):[number,number,number,number]|null{
+  if(v0>maxV&&v1>maxV)return null;
+  if(v0<=maxV&&v1<=maxV)return [u0,v0,u1,v1];
+  const t=(maxV-v0)/(v1-v0);
+  const um=u0+(u1-u0)*t;
+  return v0>maxV?[um,maxV,u1,v1]:[u0,v0,um,maxV];
+}
+
+// Clip a polygon against the half-plane v <= maxV (Sutherland-Hodgman) before 3D projection.
+function clipNearPoly(pts:[number,number][],maxV:number):[number,number][]{
+  const out:[number,number][]=[];
+  for(let i=0;i<pts.length;i++){
+    const a=pts[i],b=pts[(i+1)%pts.length];
+    const aIn=a[1]<=maxV,bIn=b[1]<=maxV;
+    if(aIn)out.push(a);
+    if(aIn!==bIn){
+      const t=(maxV-a[1])/(b[1]-a[1]);
+      out.push([a[0]+(b[0]-a[0])*t,maxV]);
+    }
+  }
+  return out;
+}
+
+// Full-map atlas: pre-drawn once in the exact GTA VI midnight-navy palette with subtle 2.5D building reliefs.
 let atlas:HTMLCanvasElement|null=null;
 const AS=.6;
 function buildAtlas():HTMLCanvasElement{
@@ -696,43 +824,212 @@ function buildAtlas():HTMLCanvasElement{
   const c=document.createElement('canvas');c.width=Math.round(Wm*AS);c.height=Math.round(Hm*AS);
   const g=c.getContext('2d')!;
   const P=(p:number[]):[number,number]=>[(p[0]+DIV_OX-x0)*AS,(p[1]+DIV_OZ-z0)*AS];
-  g.fillStyle='#5f7c3a';g.fillRect(0,0,c.width,c.height);
-  g.fillStyle='#6f9a4e';
-  for(const p of[...D.plazas,...D.areas]){g.beginPath();p.pts.forEach((q,i)=>{const[a,b]=P(q);i?g.lineTo(a,b):g.moveTo(a,b);});g.closePath();g.fill();}
-  g.lineCap='round';g.lineJoin='round';
-  for(const wt of D.waters){g.strokeStyle='#3f86b8';g.lineWidth=Math.max(1.5,wt.hw*2*AS);g.beginPath();wt.pts.forEach((q,i)=>{const[a,b]=P(q);i?g.lineTo(a,b):g.moveTo(a,b);});g.stroke();}
-  for(const r of D.roads){g.strokeStyle=r.p?'#e8dcc4':'#b07a52';g.lineWidth=Math.max(2,r.hw*2*AS+1);g.beginPath();r.pts.forEach((q,i)=>{const[a,b]=P(q);i?g.lineTo(a,b):g.moveTo(a,b);});g.stroke();}
-  g.fillStyle='#9a7458';
-  for(const h of D.houses){
-    const[x,z,hw,hd,rot]=h,cs=Math.cos(rot),sn=Math.sin(rot);g.beginPath();
-    for(const[u,v]of[[-1,-1],[1,-1],[1,1],[-1,1]]){const[a,b]=P([x+u*hw/2*cs-v*hd/2*sn,z+u*hw/2*sn+v*hd/2*cs]);g.lineTo(a,b);}
-    g.closePath();g.fill();
+  g.fillStyle=MAP_LAND;g.fillRect(0,0,c.width,c.height);
+  // Parks and squares in deep emerald-teal.
+  for(const p of[...D.plazas,...D.areas]){
+    g.beginPath();p.pts.forEach((q,i)=>{const[a,b]=P(q);i?g.lineTo(a,b):g.moveTo(a,b);});g.closePath();
+    g.fillStyle=MAP_PARK;g.fill();
+    g.strokeStyle=MAP_PARK_EDGE;g.lineWidth=1;g.stroke();
   }
+  g.lineCap='round';g.lineJoin='round';
+  // Rio do Peixe: twilight indigo outer channel + lighter core.
+  for(const wt of D.waters){
+    g.beginPath();wt.pts.forEach((q,i)=>{const[a,b]=P(q);i?g.lineTo(a,b):g.moveTo(a,b);});
+    g.strokeStyle=MAP_WATER_GLOW;g.lineWidth=Math.max(3.6,wt.hw*2.8*AS);g.stroke();
+    g.strokeStyle=MAP_WATER;g.lineWidth=Math.max(1.8,wt.hw*1.9*AS);g.stroke();
+  }
+  // Unpaved rural roads first, then paved streets with dark casing + cool silver deck.
+  for(const r of D.roads){
+    if(r.p)continue;
+    g.beginPath();r.pts.forEach((q,i)=>{const[a,b]=P(q);i?g.lineTo(a,b):g.moveTo(a,b);});
+    g.strokeStyle=MAP_ROAD_DIRT;g.lineWidth=Math.max(1.6,r.hw*1.9*AS);g.stroke();
+  }
+  for(const r of D.roads){
+    if(!r.p)continue;
+    g.beginPath();r.pts.forEach((q,i)=>{const[a,b]=P(q);i?g.lineTo(a,b):g.moveTo(a,b);});
+    g.strokeStyle=MAP_ROAD_CASE;g.lineWidth=Math.max(3.6,r.hw*2.2*AS+2.6);g.stroke();
+  }
+  for(const r of D.roads){
+    if(!r.p)continue;
+    g.beginPath();r.pts.forEach((q,i)=>{const[a,b]=P(q);i?g.lineTo(a,b):g.moveTo(a,b);});
+    g.strokeStyle=MAP_ROAD_PAVED;g.lineWidth=Math.max(2.1,r.hw*2*AS+.9);g.stroke();
+  }
+  // Subtle 2.5D extruded buildings (shaded base wall + lifted cool-slate roof), matching GTA VI's pause map.
+  const drawAtlasBlock=(lx:number,lz:number,w:number,d:number,rot:number,lift:number,roofCol:string)=>{
+    const cs=Math.cos(rot),sn=Math.sin(rot);
+    const pts:[number,number][]=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>
+      P([lx+u*w/2*cs-v*d/2*sn,lz+u*w/2*sn+v*d/2*cs]));
+    // Side wall / extruded base shifted slightly down-right.
+    g.fillStyle=MAP_BLDG_SIDE_DARK;
+    g.beginPath();pts.forEach(([a,b],i)=>{i?g.lineTo(a+lift*.45,b+lift):g.moveTo(a+lift*.45,b+lift);});g.closePath();g.fill();
+    // Rooftop polygon.
+    g.fillStyle=roofCol;
+    g.beginPath();pts.forEach(([a,b],i)=>{i?g.lineTo(a,b):g.moveTo(a,b);});g.closePath();g.fill();
+    g.strokeStyle=MAP_BLDG_ROOF_EDGE;g.lineWidth=.5;g.stroke();
+  };
+  for(const h of D.houses){
+    const[x,z,hw,hd,rot,fl]=h;
+    drawAtlasBlock(x,z,hw,hd,rot,fl>1?2.3:1.4,MAP_BLDG_ROOF);
+  }
+  for(const b of D.buildings){
+    drawAtlasBlock(b.cx,b.cz,Math.max(8,b.w),Math.max(8,b.d),b.rot,2.8,MAP_LANDMARK_ROOF);
+  }
+  for(const eb of extraMapBlocks){
+    drawAtlasBlock(eb.cx-DIV_OX,eb.cz-DIV_OZ,eb.w,eb.d,eb.rot,eb.landmark?2.6:1.8,eb.landmark?MAP_LANDMARK_ROOF:MAP_BLDG_ROOF);
+  }
+  const L=D.landmarks;
+  drawAtlasBlock(L.matriz.cx,L.matriz.cz,18,30,L.matriz.rot||0,3.6,MAP_LANDMARK_ROOF);
+  drawAtlasBlock(L.hospital[0],L.hospital[1],32,22,0,3,MAP_LANDMARK_ROOF);
   return c;
 }
-function drawRadar(ctx:CanvasRenderingContext2D,pp:{x:number;z:number},vis:number):void{
-  if(!atlas)atlas=buildAtlas();
-  const minX=nearGrid.x0,minZ=nearGrid.z0,maxX=minX+atlas.width/AS,maxZ=minZ+atlas.height/AS;
-  const x0=Math.max(minX,pp.x-vis),x1=Math.min(maxX,pp.x+vis),z0=Math.max(minZ,pp.z-vis),z1=Math.min(maxZ,pp.z+vis);
-  if(x1<=x0||z1<=z0)return;
-  ctx.drawImage(atlas,(x0-minX)*AS,(z0-minZ)*AS,(x1-x0)*AS,(z1-z0)*AS,x0,z0,x1-x0,z1-z0);
+
+// 3D perspective minimap renderer: projects parks, water, roads, optional ground overlays, and 3D buildings.
+function drawRadar(ctx:CanvasRenderingContext2D,view:RadarView,pp:{x:number;z:number},onGround?:()=>void):void{
+  if(!radarCache)radarCache=buildRadarCache();
+  const cache=radarCache;
+  const vis=view.reach;
+  const nearV=RADAR_H*.76;
+  const pMinX=pp.x-vis,pMaxX=pp.x+vis,pMinZ=pp.z-vis,pMaxZ=pp.z+vis;
+
+  // Deep GTA VI midnight-navy ground base.
+  ctx.fillStyle=MAP_LAND;
+  ctx.fillRect(0,0,RADAR_W,RADAR_H);
+
+  // 1. Parks & plazas projected onto the tilted 3D ground plane.
+  ctx.fillStyle=MAP_PARK;
+  ctx.strokeStyle=MAP_PARK_EDGE;
+  ctx.lineWidth=.8;
+  for(const p of cache.parks){
+    if(p.maxX<pMinX||p.minX>pMaxX||p.maxZ<pMinZ||p.minZ>pMaxZ)continue;
+    const gPts=clipNearPoly(p.pts.map(([x,z])=>view.toGround(x,z)),nearV);
+    if(gPts.length<3)continue;
+    ctx.beginPath();
+    for(let i=0;i<gPts.length;i++){
+      const [sx,sy]=view.groundToScreen(gPts[i][0],gPts[i][1],0);
+      i?ctx.lineTo(sx,sy):ctx.moveTo(sx,sy);
+    }
+    ctx.closePath();ctx.fill();ctx.stroke();
+  }
+
+  // Helper to stroke perspective-tapered polylines (subdividing long stretches so width tapers smoothly).
+  const drawLinePass=(lines:RadarLine[],filter:(r:RadarLine)=>boolean,stroke:string,widthMul:number,extraPx:number)=>{
+    ctx.strokeStyle=stroke;ctx.lineCap='round';ctx.lineJoin='round';
+    for(const r of lines){
+      if(!filter(r)||r.maxX<pMinX||r.minX>pMaxX||r.maxZ<pMinZ||r.minZ>pMaxZ)continue;
+      const pts=r.pts;
+      for(let i=1;i<pts.length;i++){
+        const ax=pts[i-1][0],az=pts[i-1][1],bx=pts[i][0],bz=pts[i][1];
+        if((ax<pMinX&&bx<pMinX)||(ax>pMaxX&&bx>pMaxX)||(az<pMinZ&&bz<pMinZ)||(az>pMaxZ&&bz>pMaxZ))continue;
+        const dist=Math.hypot(bx-ax,bz-az);
+        const steps=dist>34?Math.min(4,Math.ceil(dist/28)):1;
+        for(let s=0;s<steps;s++){
+          const t0=s/steps,t1=(s+1)/steps;
+          const [u0,v0]=view.toGround(ax+(bx-ax)*t0,az+(bz-az)*t0);
+          const [u1,v1]=view.toGround(ax+(bx-ax)*t1,az+(bz-az)*t1);
+          const seg=clipNearSeg(u0,v0,u1,v1,nearV);
+          if(!seg)continue;
+          const [x0,y0,k0]=view.groundToScreen(seg[0],seg[1],0);
+          const [x1,y1,k1]=view.groundToScreen(seg[2],seg[3],0);
+          if((x0<-30&&x1<-30)||(x0>RADAR_W+30&&x1>RADAR_W+30)||(y0<-30&&y1<-30)||(y0>RADAR_H+30&&y1>RADAR_H+30))continue;
+          const km=(k0+k1)*.5;
+          ctx.lineWidth=Math.max(1.2,(r.hw*widthMul*view.scale+extraPx)*km);
+          ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);ctx.stroke();
+        }
+      }
+    }
+  };
+
+  // 2. Rio do Peixe water channel.
+  drawLinePass(cache.waters,()=>true,MAP_WATER_GLOW,2.7,1.4);
+  drawLinePass(cache.waters,()=>true,MAP_WATER,1.9,.6);
+
+  // 3. Dirt roads, paved casings, paved road surfaces, and subtle major-avenue highlights.
+  drawLinePass(cache.roads,r=>!r.paved,MAP_ROAD_DIRT,1.8,.4);
+  drawLinePass(cache.roads,r=>r.paved,MAP_ROAD_CASE,2.25,2.4);
+  drawLinePass(cache.roads,r=>r.paved,MAP_ROAD_PAVED,2.0,.8);
+  drawLinePass(cache.roads,r=>r.paved&&r.hw>=4.6,MAP_ROAD_CENTER,.45,0);
+
+  // Optional ground-plane layers (gang zones, police cones, neon-pink GPS route) sit beneath 3D buildings.
+  onGround?.();
+
+  // 4. 3D extruded buildings (painter-sorted back-to-front by ground depth v).
+  const visBlocks:{b:RadarBlock;v:number;g:[number,number][]}[]=[];
+  for(const b of cache.blocks){
+    if(Math.abs(b.cx-pp.x)>vis+b.r||Math.abs(b.cz-pp.z)>vis+b.r)continue;
+    const [uc,vc]=view.toGround(b.cx,b.cz);
+    if(vc>nearV-4||vc<-RADAR_H*1.9)continue;
+    const [scx]=view.groundToScreen(uc,vc,0);
+    if(scx<-36||scx>RADAR_W+36)continue;
+    const g=b.corners.map(([x,z])=>view.toGround(x,z));
+    if(g.some(([,v])=>v>nearV))continue;
+    visBlocks.push({b,v:vc,g});
+  }
+  visBlocks.sort((a,b)=>a.v-b.v);
+
+  for(const {b,g} of visBlocks){
+    const B=g.map(([u,v])=>view.groundToScreen(u,v,0));
+    const T=g.map(([u,v])=>view.groundToScreen(u,v,b.h));
+    // Soft ground contact shadow.
+    ctx.fillStyle=MAP_BLDG_SHADOW;
+    ctx.beginPath();
+    for(let i=0;i<4;i++){const [x,y]=B[i];i?ctx.lineTo(x+1.8,y+2):ctx.moveTo(x+1.8,y+2);}
+    ctx.closePath();ctx.fill();
+
+    // Determine winding sign in ground space so we draw only camera-facing vertical walls.
+    const area=(g[1][0]-g[0][0])*(g[2][1]-g[0][1])-(g[1][1]-g[0][1])*(g[2][0]-g[0][0]);
+    const wSign=area>=0?1:-1;
+    for(let i=0;i<4;i++){
+      const j=(i+1)&3;
+      const du=g[j][0]-g[i][0],dv=g[j][1]-g[i][1];
+      // Outward normal in ground space (viewer sits toward +v).
+      const nu=dv*wSign,nv=-du*wSign;
+      if(nv<=0)continue;
+      ctx.fillStyle=nu<0?MAP_BLDG_SIDE_LIT:MAP_BLDG_SIDE_DARK;
+      ctx.beginPath();
+      ctx.moveTo(B[i][0],B[i][1]);
+      ctx.lineTo(B[j][0],B[j][1]);
+      ctx.lineTo(T[j][0],T[j][1]);
+      ctx.lineTo(T[i][0],T[i][1]);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Lit cool-slate rooftop with crisp subtle highlight edge.
+    ctx.fillStyle=b.landmark?MAP_LANDMARK_ROOF:MAP_BLDG_ROOF;
+    ctx.beginPath();
+    for(let i=0;i<4;i++){const [x,y]=T[i];i?ctx.lineTo(x,y):ctx.moveTo(x,y);}
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle=MAP_BLDG_ROOF_EDGE;
+    ctx.lineWidth=.7;
+    ctx.stroke();
+  }
+
+  // Subtle atmospheric depth fade at the far top horizon edge of the 3D radar.
+  const haze=ctx.createLinearGradient(0,0,0,26);
+  haze.addColorStop(0,'rgba(21,25,42,.56)');
+  haze.addColorStop(1,'rgba(21,25,42,0)');
+  ctx.fillStyle=haze;
+  ctx.fillRect(0,0,RADAR_W,26);
 }
 
 // Full map (M): the whole town fitted to the canvas; returns world→canvas for the marker.
 function drawFullMap(ctx:CanvasRenderingContext2D,cw:number,ch:number):(x:number,z:number)=>[number,number]{
   if(!atlas)atlas=buildAtlas();
   const s=Math.min(cw/atlas.width,ch/atlas.height),ox=(cw-atlas.width*s)/2,oy=(ch-atlas.height*s)/2;
-  ctx.fillStyle='#4d6a30';ctx.fillRect(0,0,cw,ch);
+  ctx.fillStyle=MAP_LAND;ctx.fillRect(0,0,cw,ch);
   ctx.drawImage(atlas,ox,oy,atlas.width*s,atlas.height*s);
   const P=(x:number,z:number):[number,number]=>[ox+(x-nearGrid.x0)*AS*s,oy+(z-nearGrid.z0)*AS*s];
-  ctx.font='700 12px "Barlow Condensed",monospace';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.font='600 12px "Outfit Variable",sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
   const L=D.landmarks;
-  for(const[name,p]of[['IGREJA MATRIZ',[L.matriz.cx,L.matriz.cz]],['HOSPITAL REGIONAL',L.hospital],['MIRANTE · MORRO DA TORRE',L.torre],
-    ['ESTÁDIO',L.estadio],['CEMITÉRIO',L.cemiterio],['RIO DO PEIXE',riverLabelAt()],['CRISTO REDENTOR',CRI_O]] as [string,number[]][]){
+  for(const[name,p]of[['Igreja Matriz',[L.matriz.cx,L.matriz.cz]],['Hospital Regional',L.hospital],['Mirante · Morro da Torre',L.torre],
+    ['Estádio',L.estadio],['Cemitério',L.cemiterio],['Rio do Peixe',riverLabelAt()],['Cristo Redentor',CRI_O]] as [string,number[]][]){
     const[x,y]=P(p[0]+DIV_OX,p[1]+DIV_OZ);
-    ctx.lineWidth=3;ctx.strokeStyle='rgba(5,3,8,.9)';ctx.strokeText(name,x,y-12);
-    ctx.fillStyle='#ffd24a';ctx.fillText(name,x,y-12);
-    ctx.beginPath();ctx.arc(x,y,3.5,0,Math.PI*2);ctx.fill();
+    ctx.lineWidth=3.5;ctx.lineJoin='round';ctx.strokeStyle='rgba(15,17,30,.92)';ctx.strokeText(name,x,y-12);
+    ctx.fillStyle='#e8dce4';ctx.fillText(name,x,y-12);
+    ctx.fillStyle='#eed8d5';ctx.strokeStyle='#15192a';ctx.lineWidth=1.4;
+    ctx.beginPath();ctx.moveTo(x,y-4.5);ctx.lineTo(x+4.5,y);ctx.lineTo(x,y+4.5);ctx.lineTo(x-4.5,y);ctx.closePath();
+    ctx.fill();ctx.stroke();
   }
   return P;
 }

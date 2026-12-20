@@ -15,56 +15,7 @@ html,body{height:100%;overflow:hidden;background:var(--ink);touch-action:none;ov
 canvas#game{display:block;width:100%;height:100%;touch-action:none}
 
 #hud{position:fixed;inset:0;pointer-events:none;z-index:40;display:none}
-.panel{background:rgba(24,20,16,.72);border:2px solid var(--cal);
-  box-shadow:0 0 0 2px rgba(0,0,0,.55),3px 4px 0 rgba(0,0,0,.35);
-  border-radius:6px}
-/* HUD estilo mundo aberto: pilha no canto superior direito, sem painéis */
-#vchud{position:absolute;top:20px;right:20px;display:flex;align-items:flex-start;gap:14px}
-/* the status plate: a blue enamel street sign (placa esmaltada) with its white inner
-   border, the readings in road-sign lettering */
-#vc-stack{display:flex;flex-direction:column;align-items:flex-end;gap:2px;
-  font-family:'Barlow Condensed',sans-serif;font-weight:700;
-  padding:7px 12px 8px 14px;border-radius:7px;background:var(--azul);
-  box-shadow:inset 0 0 0 2px var(--azul),inset 0 0 0 4px var(--cal),0 0 0 2px rgba(0,0,0,.6),3px 4px 0 rgba(0,0,0,.35);
-  text-shadow:1px 1px 0 rgba(0,0,0,.45)}
-#clock{font-size:24px;line-height:1;color:var(--cal);letter-spacing:1px}
-#money{font-size:24px;line-height:1;color:#ffe08a;letter-spacing:1px}
-#health{font-size:20px;line-height:1;color:var(--cal)}
-#health-heart{font-family:'Barlow Condensed',sans-serif;font-size:20px;margin-right:6px;color:#ff8a7a}
-/* Estrelas de procurado: escondidas por padrão, reveladas só com wanted >= 1 (hud.js) */
-#stars{font-family:'Barlow Condensed',monospace;font-size:23px;letter-spacing:4px;line-height:1;
-  margin-right:-4px;display:none}
-#stars.show{display:block}
-#stars .s{color:#4a4a48;transition:color .2s;display:inline-block;
-  text-shadow:2px 2px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000}
-#stars .s.on{color:#ffffff;text-shadow:2px 2px 0 #000}
-/* Wanted but out of every police vision cone: the lit stars hard-blink to signal the
-   cooldown ("they've lost sight of you"), the way GTA flashes the stars while searching. */
-@keyframes starsearch{0%,55%{opacity:1}55.01%,100%{opacity:.2}}
-#stars.searching .s.on{animation:starsearch .85s steps(1,end) infinite}
 @keyframes blink{50%{opacity:.25}}
-/* Fôlego ao nadar: barra que esvazia; fica vermelha e pisca quando o ar acaba */
-#breath{width:118px;height:10px;border:2px solid #f3efe4;border-radius:6px;
-  background:rgba(24,20,16,.55);box-shadow:0 0 0 2px rgba(0,0,0,.8);
-  overflow:hidden;display:none}
-#breath.show{display:block}
-#breath-fill{height:100%;width:100%;
-  background:linear-gradient(90deg,#2fb8e6,#9bf0ff);transition:width .1s linear}
-#breath.low{border-color:#ff6b9a;animation:blink .5s infinite}
-#breath.low #breath-fill{background:linear-gradient(90deg,#ff2e88,#f0b0a0)}
-#weaponhud{position:relative;width:66px;height:66px;border-radius:7px;
-  background:var(--cal);
-  box-shadow:inset 0 0 0 2px var(--cal),inset 0 0 0 4px var(--cafe),0 0 0 2px rgba(0,0,0,.6),3px 4px 0 rgba(0,0,0,.35);
-  display:flex;flex-direction:column;align-items:center;justify-content:center}
-#weapon-name{position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);
-  white-space:nowrap;font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:13px;letter-spacing:1px;color:var(--cal);
-  text-shadow:1px 1px 0 #000,-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000;pointer-events:none}
-#weapon-icon{width:46px;height:46px;display:block;
-  filter:brightness(0) drop-shadow(0 0 0 #000)}
-#weapon-ammo{display:none;font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:13px;color:var(--cafe);
-  margin-top:-2px}
-#weapon-ammo.low{color:var(--terra)}
-#ammo-max{opacity:.75}
 /* GTA-style third-person reticle: a small centre dot + four short ticks with a gap,
    pure white with a crisp 1px black outline so it stays readable on any background.
    Tints red when the aim is on an enemy; pops outward (spread) on each shot. */
@@ -83,38 +34,6 @@ canvas#game{display:block;width:100%;height:100%;touch-action:none}
 #crosshair.target .ch-dot{background:#ff3b30}
 #crosshair.target .ch-line{background:#ff3b30;box-shadow:0 0 0 1px rgba(0,0,0,.85), 0 0 6px rgba(255,59,48,.7)}
 @keyframes crosspop{0%{transform:translate(-50%,-50%) scale(1)}45%{transform:translate(-50%,-50%) scale(1.22);opacity:1}100%{transform:translate(-50%,-50%) scale(1)}}
-/* nome do carro em cursiva ciano, canto inferior direito */
-/* the car's name as the painted script on a truck's door */
-#carname{position:absolute;right:30px;bottom:104px;display:none;
-  font-family:'Yellowtail',cursive;font-size:46px;line-height:1;color:var(--cal);
-  text-shadow:2px 3px 0 var(--terra),4px 5px 0 rgba(0,0,0,.45);transform:rotate(-2deg)}
-#speedo{position:absolute;right:26px;bottom:24px;display:none;
-  flex-direction:column;align-items:center;line-height:1;
-  padding:6px 16px 7px;border-radius:7px;background:var(--verde);
-  box-shadow:inset 0 0 0 2px var(--verde),inset 0 0 0 4px var(--cal),0 0 0 2px rgba(0,0,0,.6),3px 4px 0 rgba(0,0,0,.35);
-  text-shadow:1px 1px 0 rgba(0,0,0,.45)}
-#speedo-val{font:800 34px 'Barlow Condensed',sans-serif;color:var(--cal)}
-#speedo-unit{font:700 12px 'Barlow Condensed',sans-serif;letter-spacing:2px;color:var(--cal);margin-top:1px}
-#mapwrap{
-  position:absolute;left:18px;bottom:18px;padding:4px;border:4px solid var(--cal);border-radius:50%;
-  background:var(--cafe);pointer-events:auto;cursor:pointer;
-  box-shadow:0 0 0 2px rgba(0,0,0,.7),3px 4px 0 rgba(0,0,0,.35)
-}
-#minimap{display:block;border-radius:50%}
-/* letreiro de localização (nome do bairro/região), ancorado ACIMA do radar —
-   por ser filho do #mapwrap acompanha o radar no desktop e no celular */
-/* where you are, on a blue enamel street plate ("R. José Augusto Machado") */
-#location{position:absolute;left:0;bottom:calc(100% + 10px);max-width:260px;
-  padding:5px 12px 6px;border-radius:5px;background:var(--azul);
-  box-shadow:inset 0 0 0 2px var(--azul),inset 0 0 0 3.5px var(--cal),0 0 0 2px rgba(0,0,0,.6),2px 3px 0 rgba(0,0,0,.35);
-  font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:17px;letter-spacing:.5px;
-  color:var(--cal);line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-  pointer-events:none;opacity:0;transform:translateY(8px);
-  transition:opacity .45s ease,transform .45s ease}
-#location.show{opacity:1;transform:translateY(0)}
-#prompt{position:absolute;left:50%;bottom:96px;transform:translateX(-50%);
-  padding:7px 18px;font-weight:700;font-size:17px;letter-spacing:1px;color:var(--cream);display:none}
-#prompt b{color:var(--gold)}
 #taxihud{position:absolute;left:12px;top:50%;transform:translateY(-50%);
   display:none;width:112px;box-sizing:border-box;padding:6px 7px;
   border:1px solid rgba(243,239,228,.72);border-radius:4px;
@@ -204,11 +123,6 @@ canvas#game{display:block;width:100%;height:100%;touch-action:none}
 .ff-meter.ff-low i{background:#ff3b3b}
 .ff-low{animation:ffblink .6s steps(1) infinite}
 @keyframes ffblink{50%{opacity:.45}}
-/* messages as hand-painted shop lettering: cream slab letters with a hard painted shadow */
-#msg{position:absolute;left:50%;top:84px;transform:translateX(-50%);
-  font-family:'Alfa Slab One';font-size:26px;color:var(--cal);letter-spacing:1px;
-  text-shadow:2px 2px 0 var(--terra),4px 4px 0 rgba(0,0,0,.55);opacity:0;transition:opacity .25s;
-  white-space:nowrap;text-align:center}
 /* placar do rampage da bazuca: faixa própria ABAIXO do #msg pra não sobrepor */
 #rampage{position:absolute;left:50%;top:126px;transform:translateX(-50%);
   font-family:'Barlow Condensed',monospace;font-size:13px;color:#e05a40;letter-spacing:2px;
@@ -218,32 +132,7 @@ canvas#game{display:block;width:100%;height:100%;touch-action:none}
   text-shadow:4px 4px 0 rgba(0,0,0,.6);
   transition:opacity .35s,transform .35s;white-space:nowrap}
 #bigtext.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
-/* ===== Pause menu (P / Esc / the touch II button) — see js/pause-menu.js ===== */
-#pauseov{position:fixed;inset:0;z-index:45;display:none;align-items:center;justify-content:center;
-  padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
-  background:radial-gradient(ellipse at 50% 40%,rgba(24,20,16,.6),rgba(12,10,8,.88))}
-.pause-shell{width:min(440px,96vw);max-height:92vh;display:flex;flex-direction:column;gap:16px;
-  background:rgba(30,24,19,.95);border-radius:8px;padding:22px 22px 18px;
-  box-shadow:inset 0 0 0 2px rgba(30,24,19,.95),inset 0 0 0 4px var(--cal),0 0 0 2px rgba(0,0,0,.7),6px 8px 0 rgba(0,0,0,.35);pointer-events:auto}
-/* PAUSED on a blue enamel plate */
-#pause-title{font-family:'Alfa Slab One';font-size:clamp(28px,6.5vw,42px);color:var(--cal);
-  letter-spacing:3px;text-align:center;align-self:center;padding:2px 22px 6px;border-radius:7px;background:var(--azul);
-  box-shadow:inset 0 0 0 2px var(--azul),inset 0 0 0 4px var(--cal),2px 3px 0 rgba(0,0,0,.4);text-shadow:2px 2px 0 rgba(0,0,0,.35)}
-#pause-body{display:flex;flex-direction:column;gap:12px;min-height:0;overflow-y:auto;
-  -webkit-overflow-scrolling:touch}
-/* Main menu: a clean column of buttons */
-.pause-menu{display:flex;flex-direction:column;gap:10px}
-.pause-btn{font-family:'Alfa Slab One';font-size:17px;letter-spacing:1px;width:100%;min-height:48px;
-  padding:0 18px;border:2px solid rgba(243,239,228,.35);border-radius:6px;background:rgba(243,239,228,.06);
-  color:var(--cream);text-shadow:1px 1px 0 #000;cursor:pointer;pointer-events:auto;touch-action:manipulation;
-  transition:transform .1s,background .12s,border-color .12s,color .12s}
-.pause-btn:hover{border-color:var(--cal);background:var(--cal);color:var(--cafe);text-shadow:none}
-.pause-btn:active{transform:scale(.97)}
-.pause-btn-go{border-color:var(--amarelo);background:var(--amarelo);color:var(--cafe);text-shadow:none}
-.pause-btn-go:hover{background:#ffd25a;border-color:#ffd25a}
-.pause-btn-danger{border-color:rgba(196,69,43,.8);color:#f0a28e}
-.pause-btn-danger:hover{background:var(--terra);border-color:var(--terra);color:var(--cal)}
-.pause-back{margin-top:2px}
+/* Painéis de informações da pausa. A navegação fica em interface.css. */
 /* Sub-panels: scroll region + table + pagination */
 .pause-scroll{overflow:auto;-webkit-overflow-scrolling:touch;max-height:48vh;border-radius:10px;
   border:1px solid rgba(46,96,168,.22);background:rgba(24,20,16,.5)}
@@ -270,27 +159,6 @@ canvas#game{display:block;width:100%;height:100%;touch-action:none}
   border:1px solid rgba(46,96,168,.25);border-radius:9px;background:rgba(24,20,16,.6)}
 .pw-cell span{font:700 9px 'Barlow Condensed',monospace;letter-spacing:1px;color:rgba(243,239,228,.6)}
 .pw-cell b{font:800 14px 'Barlow Condensed',monospace;color:var(--cream)}
-/* Settings rows (sliders + switches) */
-.pause-settings{padding:2px 14px 10px}
-.pause-set-title{font:800 11px 'Barlow Condensed',monospace;letter-spacing:2px;color:var(--gold);
-  margin:10px 0 2px;text-shadow:none}
-.pause-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;
-  border-bottom:1px solid rgba(255,255,255,.06);font:700 13px 'Barlow Condensed',monospace;color:var(--cream)}
-.pause-range-wrap{display:flex;align-items:center;gap:10px;width:56%;max-width:230px}
-.pause-range{flex:1;accent-color:var(--cyan);height:4px;cursor:pointer;pointer-events:auto;touch-action:manipulation}
-.pause-range-val{min-width:44px;text-align:right;color:var(--cyan);font-variant-numeric:tabular-nums}
-.pause-switch{position:relative;width:50px;height:28px;border-radius:16px;border:2px solid rgba(243,239,228,.4);
-  background:rgba(24,20,16,.8);cursor:pointer;flex:none;pointer-events:auto;touch-action:manipulation;
-  transition:background .15s,border-color .15s}
-.pause-switch .ps-knob{position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;
-  background:var(--cream);transition:transform .15s,background .15s}
-.pause-switch.on{background:rgba(46,96,168,.3);border-color:var(--cyan)}
-.pause-switch.on .ps-knob{transform:translateX(22px);background:var(--cyan)}
-/* "NEW" badge on the UPDATES menu button (shown until the player opens the panel) */
-.pause-badge{display:inline-block;margin-left:9px;vertical-align:middle;font:800 9px 'Barlow Condensed',monospace;
-  letter-spacing:1px;color:var(--ink);background:var(--pink);border-radius:8px;padding:2px 7px;
-  box-shadow:none;animation:pause-badge-pulse 1.4s ease-in-out infinite}
-@keyframes pause-badge-pulse{0%,100%{opacity:1}50%{opacity:.4}}
 /* Updates / changelog panel: stacked cards (date chip + title + plain-language blurb) */
 .pause-updates{padding:2px 0}
 .pause-up{padding:12px 14px;border-bottom:1px solid rgba(255,255,255,.07)}
@@ -471,24 +339,6 @@ body.mod-shop-open #touch-controls{display:none!important}
   #clothesshop-panel{width:auto;left:max(10px,env(safe-area-inset-left));top:auto;height:46vh}
   #clothesshop{background:linear-gradient(0deg,rgba(24,20,16,.8) 0%,rgba(24,20,16,.3) 46%,rgba(24,20,16,0) 70%)}
 }
-/* Title: the town's own sign — a sky over the green serras with the Matriz's tower, the
-   name on painted-sign lettering and plates (inline SVG in index.html, no image files) */
-#title{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;
-  align-items:center;justify-content:center;cursor:pointer;overflow:hidden;
-  background:linear-gradient(180deg,#5d8fc9 0%,#8db4dc 42%,#d9e1e3 72%,#e9dcc2 100%)}
-#title::before{content:none}
-#title-scene{position:absolute;left:0;right:0;bottom:0;width:100%;height:58%;pointer-events:none}
-#logo{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;
-  font-size:clamp(14px,2.6vw,30px);transform:rotate(-2deg)}
-/* "DIVINO": hand-painted slab letters, cream with a terra-roxa drop and a dark outline */
-#logo .lg-name{font-family:'Alfa Slab One';font-size:4.3em;line-height:.9;letter-spacing:.04em;color:var(--cal);
-  -webkit-text-stroke:.035em var(--cafe);paint-order:stroke fill;
-  text-shadow:.07em .07em 0 var(--terra),.12em .12em 0 var(--cafe)}
-/* "CITY": the blue enamel street plate */
-#logo .lg-city{font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:2.4em;line-height:1;letter-spacing:.06em;
-  color:var(--cal);background:var(--azul);padding:.12em .55em .16em;border-radius:.22em;
-  box-shadow:inset 0 0 0 .08em var(--azul),inset 0 0 0 .16em var(--cal),.08em .1em 0 rgba(0,0,0,.4)}
-#logo span{display:block}
 /* Briefing shown at the start of each mini game (see js/activities/minigame-intro.ts) */
 #mg-intro{position:fixed;inset:0;z-index:46;display:none;align-items:center;justify-content:center;
   padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
@@ -527,21 +377,10 @@ body.mod-shop-open #touch-controls{display:none!important}
   .mgi-hint{margin-top:7px}
 }
 
-#play{position:relative;margin-top:26px;font-family:'Alfa Slab One';font-size:26px;letter-spacing:3px;
-  color:var(--cafe);background:var(--amarelo);padding:10px 40px 12px;border:none;border-radius:6px;
-  cursor:pointer;box-shadow:inset 0 0 0 3px var(--amarelo),inset 0 0 0 5px var(--cafe),4px 5px 0 rgba(0,0,0,.4);
-  animation:pulse 1.4s ease-in-out infinite}
-@keyframes pulse{50%{transform:scale(1.06)}}
 /* While the game loads (js/core/boot.ts): the button is greyed and steady, and the progress
    card under it shows what is happening. The bar fills by transform (compositor) and its
    shine slides on a CSS transform animation, so it keeps moving even while the town build
    holds the page's main thread for a few seconds. */
-#play.is-loading{animation:none;cursor:progress;color:#5c5246;background:#d8cfbd;
-  box-shadow:inset 0 0 0 3px #d8cfbd,inset 0 0 0 5px #8a7d6a,4px 5px 0 rgba(0,0,0,.3)}
-#play.is-queued{background:#efe2b8}
-#loading{position:relative;margin-top:18px;width:min(440px,82vw);padding:12px 14px 10px;border-radius:12px;
-  background:rgba(24,20,16,.72);box-shadow:0 10px 30px rgba(0,0,0,.35);color:var(--cal);
-  font-family:'Barlow Condensed',sans-serif;transition:opacity .45s ease,transform .45s ease}
 #loading.done{opacity:0;transform:translateY(8px);pointer-events:none}
 .ld-track{position:relative;height:16px;border-radius:8px;overflow:hidden;background:rgba(255,255,255,.14);
   box-shadow:inset 0 0 0 2px rgba(0,0,0,.35)}
@@ -640,14 +479,6 @@ body.cine #overkill{display:none!important}
 #pe-text{margin-top:26px;font-size:14px;line-height:2;letter-spacing:3px;color:var(--cream);
   text-shadow:2px 2px 0 #000;max-width:86vw}
 
-#radio-hud{position:absolute;right:18px;bottom:128px;padding:8px 16px;
-  text-align:right;opacity:0;visibility:hidden;
-  transition:opacity .4s,visibility .4s;pointer-events:none}
-#radio-hud.show{opacity:1;visibility:visible}
-#radio-name{font-family:'Alfa Slab One';font-size:15px;letter-spacing:2px;
-  line-height:1;text-shadow:2px 2px 0 #000}
-#radio-tag{font-size:10px;letter-spacing:3px;color:var(--cream);opacity:.7;margin-top:4px}
-
 #touch-controls{position:fixed;inset:0;z-index:54;display:none;pointer-events:none;
   touch-action:none;transition:opacity .18s}
 #touch-controls[aria-hidden="true"]{opacity:0;pointer-events:none}
@@ -728,32 +559,6 @@ body.wheel-open #touch-controls{opacity:0;pointer-events:none}
 body.is-portrait-blocked #rotate-device{display:flex}
 
 @media (pointer:coarse),(max-width:900px){
-  .panel{border-width:1px;border-radius:8px;backdrop-filter:none}
-  #vchud{top:max(10px,env(safe-area-inset-top));right:max(72px,calc(env(safe-area-inset-right) + 72px));gap:9px}
-  #vc-stack{gap:6px}
-  #vc-stack{padding:5px 9px 6px 10px}
-  #clock,#money{font-size:17px}
-  #health{font-size:15px}
-  #health-heart{font-size:15px;margin-right:4px}
-  #stars{font-size:16px;letter-spacing:2px}
-  #breath{width:84px;height:8px}
-  #weaponhud{width:48px;height:48px;border-radius:6px}
-  #weapon-icon{width:34px;height:34px}
-  #weapon-ammo{font-size:10px}
-  #weapon-name{font-size:10px;top:calc(100% + 4px)}
-  #carname{font-size:30px;right:max(18px,env(safe-area-inset-right));
-    bottom:max(96px,calc(env(safe-area-inset-bottom) + 96px))}
-  /* no celular o canto inferior direito tem o stick de câmera: velocímetro
-     vai pro centro inferior, entre os dois sticks */
-  #speedo{right:auto;left:50%;transform:translateX(-50%);
-    bottom:max(18px,env(safe-area-inset-bottom));padding:4px 12px}
-  #speedo-val{font-size:24px}#speedo-unit{font-size:8px;margin-top:1px}
-  #radio-hud{right:max(86px,calc(env(safe-area-inset-right) + 86px));bottom:max(110px,calc(env(safe-area-inset-bottom) + 110px));
-    padding:6px 10px}
-  #mapwrap{left:max(14px,env(safe-area-inset-left));bottom:calc(max(18px,env(safe-area-inset-bottom)) + clamp(112px,18vw,138px) + 8px);
-    padding:3px;border-width:2px}
-  #minimap{width:clamp(81px,13.5vw,102px);height:clamp(81px,13.5vw,102px)} /* 25% smaller on mobile */
-  #location{font-size:13px;max-width:58vw;padding:3px 9px 4px;bottom:calc(100% + 7px)}
   #taxihud{left:max(8px,env(safe-area-inset-left));top:50%;bottom:auto;width:96px;padding:5px 6px}
   .taxi-label{font-size:8px}.taxi-main{margin-top:4px;gap:4px}
   .taxi-main span{font-size:10px}.taxi-main b{font-size:11px}
@@ -768,36 +573,19 @@ body.is-portrait-blocked #rotate-device{display:flex}
   .race-main span{font-size:10px}.race-main b{font-size:12px}
   .race-row{margin-top:3px;gap:4px}.race-row span{font-size:8px}.race-row b{font-size:10px}
   /* Every minigame's info panel: pinned to the top-left corner and 25% smaller
-     (overrides the mid-left / mid-right anchoring above). Top-left is free — the
-     clock/money/health stack lives top-right. */
+     (overrides the mid-left / mid-right anchoring above). Leave room above for the health meter. */
   #taxihud,#weedhud,#vighud,#medhud,#ffhud,#racehud{
     left:max(8px,env(safe-area-inset-left));right:auto;
     top:max(34px,calc(env(safe-area-inset-top) + 26px));bottom:auto;
     transform:scale(.75);transform-origin:top left}
   #prompt{display:none!important}
-  #msg{top:max(62px,calc(env(safe-area-inset-top) + 62px));font-size:clamp(15px,3.8vw,22px);
-    max-width:78vw;white-space:normal;line-height:1.25}
   #rampage{top:max(128px,calc(env(safe-area-inset-top) + 128px));font-size:10px}
   #bigtext{font-size:clamp(38px,11vw,96px);letter-spacing:3px;white-space:normal;text-align:center;max-width:88vw}
-  #pause-title{font-size:clamp(26px,9vw,40px);letter-spacing:4px}
-  .pause-shell{gap:12px;padding:16px 16px 14px}
-  .pause-btn{font-size:14px;min-height:44px}
-  .pause-scroll{max-height:42vh}
   .house-tv-shell{width:92vw;height:78vh;border-width:6px}
   #house-tv-hint{display:none}
   #house-tv-exit{display:block}
   #mp-title{font-size:clamp(36px,10vw,72px);letter-spacing:3px;text-align:center}
   #mp-mission,#mp-respect{max-width:86vw;text-align:center;line-height:1.35}
-  #title{padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
-  #logo{font-size:clamp(11px,2.4vw,26px)}
-  #play{margin-top:16px;font-size:clamp(18px,4vw,24px);padding:10px 24px}
-}
-
-/* Title in short landscape (mobile is locked to landscape; also short desktop
-   windows): shrink the logo and tighten PLAY so both fit the height. */
-@media (max-height:560px) and (orientation:landscape){
-  #logo{font-size:clamp(8px,1.9vw,16px)}
-  #play{margin-top:14px}
 }
 
 /* Galeria de objetos (tecla I) */
@@ -843,72 +631,6 @@ body.is-portrait-blocked #rotate-device{display:flex}
   .mv-title{font-size:clamp(20px,6vw,26px)}
 }
 
-/* ===== Pause menu — responsive polish & compact (landscape/short) layout ===== */
-/* Entrance animation — replays each time the overlay is shown (display none→flex). */
-@keyframes pauseOvIn{from{opacity:0}to{opacity:1}}
-@keyframes pauseShellIn{from{opacity:0;transform:translateY(12px) scale(.96)}
-  to{opacity:1;transform:translateY(0) scale(1)}}
-#pauseov{animation:pauseOvIn .16s ease both}
-.pause-shell{animation:pauseShellIn .24s cubic-bezier(.2,.85,.25,1) both}
-/* Slim neon scrollbars for the menu body and inner scroll panes. */
-#pause-body,.pause-scroll{scrollbar-width:thin;scrollbar-color:rgba(46,96,168,.5) transparent}
-#pause-body::-webkit-scrollbar,.pause-scroll::-webkit-scrollbar{width:8px;height:8px}
-#pause-body::-webkit-scrollbar-thumb,.pause-scroll::-webkit-scrollbar-thumb{
-  background:rgba(46,96,168,.38);border-radius:8px}
-#pause-body::-webkit-scrollbar-thumb:hover,.pause-scroll::-webkit-scrollbar-thumb:hover{
-  background:rgba(46,96,168,.6)}
-#pause-body::-webkit-scrollbar-track,.pause-scroll::-webkit-scrollbar-track{background:transparent}
-/* Keyboard focus ring (PC). */
-.pause-btn:focus-visible,.pause-mini:focus-visible,.pause-switch:focus-visible,
-.pause-range:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
-@media (prefers-reduced-motion:reduce){#pauseov,.pause-shell{animation:none}}
-/* Short / landscape viewports (phones held sideways — mobile is locked to landscape —
-   and short desktop windows): the 8-button column won't fit the height, so lay the
-   main menu out as a 2-column grid (RESUME and QUIT span the full width) and shrink
-   the chrome so the whole menu fits without scrolling. */
-@media (max-height:560px) and (min-width:480px){
-  .pause-shell{width:min(640px,96vw);max-height:96vh;gap:9px;padding:14px 20px 12px}
-  #pause-title{font-size:clamp(22px,5vh,34px);letter-spacing:3px}
-  #pause-body{gap:8px}
-  .pause-menu{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-  .pause-btn{min-height:40px;font-size:14px}
-  .pause-btn-go,.pause-btn-danger{grid-column:1/-1}
-  .pause-scroll{max-height:56vh}
-}
-
-/* Mapa completo (tecla M) — overlay com a visão geral do mundo */
-#fullmap{position:fixed;inset:0;z-index:70;display:none;align-items:center;justify-content:center;
-  padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
-  background:radial-gradient(ellipse at 50% 40%,rgba(24,20,16,.82),rgba(24,20,16,.94));
-  backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
-#fullmap.open{display:flex}
-body.map-open #touch-controls{display:none!important}
-.fm-box{display:flex;flex-direction:column;gap:10px;max-width:96vw;max-height:96vh;
-  background:rgba(24,20,16,.92);border:2px solid var(--pink);border-radius:14px;padding:14px 14px 10px;
-  box-shadow:inset 0 0 30px rgba(176,64,40,.1)}
-.fm-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.fm-title{font-family:'Alfa Slab One';font-size:clamp(20px,3.4vw,28px);color:var(--cream);
-  letter-spacing:1px;text-shadow:2px 2px 0 #5a2a1a}
-#fm-close{font-family:'Barlow Condensed',monospace;font-size:18px;line-height:1;color:var(--cream);
-  background:rgba(176,64,40,.16);border:2px solid var(--pink);border-radius:8px;
-  width:36px;height:36px;flex:none;cursor:pointer;transition:background .15s,transform .15s}
-#fm-close:hover{background:rgba(176,64,40,.4);transform:scale(1.06)}
-.fm-stage{position:relative;align-self:center;border-radius:12px;overflow:hidden;
-  border:2px solid rgba(46,96,168,.35);background:#4d6a30;box-shadow:inset 0 0 30px rgba(24,20,16,.4)}
-/* Mapa SEMPRE inteiro na tela: o canvas é um elemento substituído com proporção
-   intrínseca (definida em hud.js), então max-width/max-height em unidades de
-   viewport o reduzem mantendo a proporção — cabe em qualquer tela sem cortar. */
-#fullmap-canvas{display:block;width:auto;height:auto;
-  max-width:94vw;max-height:calc(94vh - 118px)}
-.fm-hint{text-align:center;font-family:'Barlow Condensed',monospace;font-size:12px;letter-spacing:1px;
-  color:rgba(243,239,228,.7)}
-.fm-hint b{color:var(--gold)}
-@media (max-width:640px),(pointer:coarse){
-  .fm-box{padding:10px 10px 8px;gap:8px}
-  .fm-title{font-size:clamp(18px,5vw,24px)}
-  #fullmap-canvas{max-width:96vw;max-height:calc(94vh - 96px)}
-}
-
 /* ---- Floating NPC name labels (overlay over the 3D world) ----
    Positioned each frame by js/actors/npc.ts updateNpcLabels(): left/top are set
    in viewport-percentage units, so the label is centred on the NPC's head. The
@@ -942,13 +664,6 @@ body.map-open #touch-controls{display:none!important}
 .pause-filter-bar{display:flex;align-items:center;gap:10px;margin:0 0 8px}
 .npc-filter-toggle.on{background:var(--gold);color:#1a1410} /* gold when a filter is active */
 .npc-filter-active{font:600 11px 'Barlow Condensed',monospace;letter-spacing:.5px;color:var(--gold)}
-
-/* Full-map "Show NPCs" toggle button (sits in the map header next to close). */
-#fm-npcs{font:700 12px 'Barlow Condensed',monospace;letter-spacing:1px;color:var(--cream);
-  background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.22);border-radius:7px;
-  padding:5px 12px;cursor:pointer;margin-left:auto}
-#fm-npcs:hover{background:rgba(255,255,255,.16)}
-#fm-npcs.on{background:var(--gold);color:#1a1410;border-color:var(--gold)}
 
 /* Police radio caption — styled as a DISCREET movie subtitle: clean light text low on
    the screen over a faint dark band, gentle fade. Lingers a while (duration set in JS). */

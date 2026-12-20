@@ -185,15 +185,15 @@ function build():THREE.Group{
     verandas(f.k,14,37,5);
     // the south-west wing joins the back at x 9..29 up to its third storey
     const s=side(kits,'s',5,37,-7.5,7.5);wall(s.k,s.a,s.b,H5,grid(s.a,s.b,0,5,3.5,(x,fl)=>fl<3&&-x>8.5&&-x<29.5));
-    const e=side(kits,'px',5,37,-7.5,7.5);wall(e.k,-4.9,e.b,H5,grid(-4.9,e.b,0,5,4.2));
+    const e=side(kits,'px',5,37,-7.5,7.5);wall(e.k,e.a,e.b,H5,grid(-4.9,e.b,0,5,4.2));   // the whole end wall (it stopped 2.6 m short of the front corner: a hole to the sky)
     hip(site,tileM(),5,37,-7.5,7.5,H5,3,.9,hipM(),C.hospTrim);
   }
   // ---------------- EAST WING: x -45.7..-5, z -5.5..7.5 ----------------
   {
     const f=side(kits,'n',-45.7,-5,-5.5,7.5);verandas(f.k,-45.7,-5,5);
-    const s=side(kits,'s',-45.4,-5,-5.5,7.5);wall(s.k,s.a,s.b,H5,grid(s.a,s.b,0,5));
+    const s=side(kits,'s',-45.7,-5,-5.5,7.5);wall(s.k,s.a,s.b,H5,grid(s.a,s.b,0,5));   // to the corner (it started at -45.4: a 30 cm slit)
     // the verandas wrap the east end; the corner bay belongs to the front ones
-    const e=side(kits,'nx',-45.7,-5,-5.5,7.5);verandas(e.k,-5.5,4.9,5);
+    const e=side(kits,'nx',-45.7,-5,-5.5,7.5);verandas(e.k,-5.5,e.b,5);   // to the front corner (it stopped at 4.9: a 2.6 m hole)
     hip(site,tileM(),-45.7,-5,-5.5,7.5,H5,2.8,.9,hipM(),C.hospTrim);
     // the brick boiler chimney, rising off the back slope near the east end
     site.box(plain(C.hospChimney),-40.7,-39.3,H5-3,H5+8.6,-4.2,-2.8);

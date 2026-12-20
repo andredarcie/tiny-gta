@@ -1,4 +1,4 @@
-import carModel from './car.ts';
+import {carRig} from './car.ts';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {scene} from '@/core/engine.ts';
@@ -90,7 +90,7 @@ const markSideG=new THREE.PlaneGeometry(1.52,.46);
 const markFrontG=new THREE.PlaneGeometry(1.0,.24);
 
 function buildAmbulance(): THREE.Group{
-  const g=carModel.build({color:0xf4f5f7}); // rig completo do carro (NÃO entra na cena)
+  const g=carRig(0xf4f5f7); // rig completo do carro (NÃO entra na cena)
 
   // 1) troca a carroceria do sedã pela silhueta de van (continua dentable → amassa)
   const body=g.userData.dentable[0];

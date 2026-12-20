@@ -1,4 +1,4 @@
-import carModel from './car.ts';
+import {carRig} from './car.ts';
 import * as THREE from 'three';
 import {addVehicleLod} from './vehicle-lod.ts';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -70,7 +70,7 @@ const wiperG=new THREE.BoxGeometry(.5,.02,.025);    // windshield wiper
 const overG=new THREE.BoxGeometry(.1,.24,.1);       // bumper overrider nub
 
 function buildKombi(): THREE.Group{
-  const g=carModel.build({color:0xeef0f2}); // full car rig (NOT added to the scene)
+  const g=carRig(0xeef0f2); // full car rig (NOT added to the scene)
 
   // 1) swap the sedan shell for the van silhouette (still dentable → dents on impact)
   const body=g.userData.dentable[0];

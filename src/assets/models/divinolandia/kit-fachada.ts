@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {roomWindows} from './superficies.ts';
 import {matte} from '../matte.ts';
 import {stoneTexture,corrugatedTexture,telhaTexture,rebocoTexture,sujeiraTexture,vidroTexture,venezianaTexture,frisoTexture,
   STONE_TILE_M,PLASTER_TILE_M,ROOF_TILE_M} from './texturas.ts';
@@ -29,7 +30,7 @@ export const louvre=(c:string):THREE.Material=>get('v'+c,()=>matte({color:c,map:
 export const ribbed=(c:string):THREE.Material=>get('f'+c,()=>matte({color:c,map:frisoTexture(),side:THREE.DoubleSide}));
 export const stoneM=():THREE.Material=>get('stone',()=>matte({map:stoneTexture(),side:THREE.DoubleSide}));
 export const corrM=():THREE.Material=>get('corr',()=>matte({map:corrugatedTexture(),side:THREE.DoubleSide}));
-export const glassM=():THREE.Material=>get('glass',()=>matte({map:vidroTexture()}));
+export const glassM=():THREE.Material=>get('glass',()=>roomWindows({map:vidroTexture()}));
 // a shop window you can see into: faintly tinted, a little reflective sheen
 export const clearGlassM=():THREE.Material=>get('clearGlass',()=>new THREE.MeshLambertMaterial({color:0xbfd3dc,transparent:true,opacity:.22,depthWrite:false,side:THREE.DoubleSide}));
 // the lit ceiling panels of a shop (they glow a little at dusk)
@@ -74,6 +75,16 @@ export class Kit{
       const geo=new THREE.BufferGeometry();
       geo.setAttribute('position',new THREE.Float32BufferAttribute(a.pos,3));
       geo.setAttribute('uv',new THREE.Float32BufferAttribute(a.uv,2));
+      if(m===glassM()){
+        const rooms=new Uint8Array(a.pos.length/3);
+        for(let i=0;i<rooms.length;i+=6){
+          const k=i*3;
+          const seed=Math.sin(a.pos[k]*35.71+a.pos[k+1]*9.1+a.pos[k+2]*17.5)*1501.;
+          const value=seed-Math.floor(seed);
+          if(value>.36)rooms.fill(Math.round(value*255),i,i+6);
+        }
+        geo.setAttribute('room',new THREE.BufferAttribute(rooms,1,true));
+      }
       geo.computeVertexNormals();
       const mesh=new THREE.Mesh(geo,m);mesh.castShadow=cast&&!(m as THREE.MeshLambertMaterial).transparent;mesh.receiveShadow=true;
       this.g.add(mesh);

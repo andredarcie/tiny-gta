@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import {clamp} from '@/core/constants.ts';
-import {scene,renderer,hemi,dlight,sunDir,clouds,camera,setBloomStrength,setNightBloom} from '@/core/engine.ts';
+import {scene,renderer,hemi,dlight,sunDir,camera,setBloomStrength,setNightBloom} from '@/core/engine.ts';
 import {lampGlowMat,lampHaloMat,lampBulbMat} from '../../assets/models/props/street-lamp.ts';
 import {state,refs} from '@/core/state.ts';
-import {beamMat} from '@/core/entities.ts';
+import {setReflectionLight} from '../../assets/models/reflections.ts';
+import {lightLevel,lantern} from '../../assets/models/divinolandia/superficies.ts';
+import {posteLampMat} from '../../assets/models/divinolandia/poste.ts';
+import {beamMat,headlampLevel} from '../../assets/models/vehicles/car.ts';
 import {makeSkyDome} from '../../assets/models/daynight/sky-dome.ts';
-import {makeSunSprite} from '../../assets/models/daynight/sun.ts';
 import {makeMoonSprite} from '../../assets/models/daynight/moon.ts';
-import {makeHorizonGlow} from '../../assets/models/daynight/horizon-glow.ts';
 import {makeStarField} from '../../assets/models/daynight/star-field.ts';
 
 // tod (time of day) in [0,1): 0=midnight, .25=sunrise, .5=noon, .75=sunset.
@@ -100,27 +101,11 @@ const skyLayer=new THREE.Group();scene.add(skyLayer);
 let bloomNight=false; // is the night bloom pipeline on (see updateDayNight)
 export function setSkyHidden(hidden:boolean){skyLayer.visible=!hidden;}
 
-// --- Cúpula do céu (gradiente redesenhado conforme a hora) ---
-const skyCanvas=document.createElement('canvas');skyCanvas.width=16;skyCanvas.height=512;
-const skyCtx=skyCanvas.getContext('2d')!;
-const skyTex=new THREE.CanvasTexture(skyCanvas);skyTex.colorSpace=THREE.SRGBColorSpace;
-skyLayer.add(makeSkyDome(skyTex));
-const STOPS=[0,.45,.7,.86,1];
-function drawSky(){
-  const g=skyCtx.createLinearGradient(0,0,0,512);
-  for(let i=0;i<5;i++)g.addColorStop(STOPS[i],'#'+cur.sky[i].getHexString());
-  skyCtx.fillStyle=g;skyCtx.fillRect(0,0,16,512);
-  skyTex.needsUpdate=true;
-}
-
-// --- Sol (textura neutra; a cor vem do tint do material) ---
-const {sprite:sunSpr,material:sunMat}=makeSunSprite();skyLayer.add(sunSpr);
+const sky=makeSkyDome(cur);
+skyLayer.add(sky.mesh);
 
 // --- Lua ---
 const {sprite:moonSpr,material:moonMat}=makeMoonSprite();skyLayer.add(moonSpr);
-
-// --- Brilho do horizonte no nascer/pôr do sol ---
-const {sprite:glowSpr,material:glowMat}=makeHorizonGlow();skyLayer.add(glowSpr);
 
 // --- Estrelas (hemisfério de pontos com brilho variado) ---
 const {points:starPoints,material:starMat}=makeStarField();skyLayer.add(starPoints);
@@ -133,13 +118,10 @@ const {points:starPoints,material:starMat}=makeStarField();skyLayer.add(starPoin
 // estrelas são pixels de tela fixos). Assim tudo do céu cabe dentro de um camera.far
 // APERTADO (ver updateDayNight), e o frustum culling NATIVO do Three passa a cortar de
 // graça todo objeto 100% imerso na névoa — que, por definição, o jogador NÃO vê.
-for(const c of clouds)skyLayer.add(c); // nuvens entram no backdrop (seguem+escalam junto)
 const SKY_SCALE=0.16;
 skyLayer.scale.setScalar(SKY_SCALE);
 
-for(const c of clouds)c.userData.op0=(c.material as THREE.SpriteMaterial).opacity;
 
-const SUNSET_TINT=new THREE.Color(0xff5a28);
 // Bulbo do poste: apagado (cinza) de dia, quente e brilhante à noite
 const BULB_DAY=new THREE.Color(0x9a948e),BULB_NIGHT=new THREE.Color(0xffd9a0);
 
@@ -161,11 +143,7 @@ scene.add(headSpot);scene.add(headSpot.target);
 const _fwd=new THREE.Vector3();
 
 let twinkleT=0;
-// The sky changes slowly over minutes (DAY_LEN), so redrawing the gradient canvas
-// and re-uploading the texture to the GPU every frame was wasteful; at ~12fps the
-// transition still looks smooth. Lights/fog follow per frame (cheap and need to
-// stay smooth). skyAccum starts high to force the first draw.
-let skyAccum=1;
+
 export function updateDayNight(dt:number){
   // Time advances on its own; it only stops during a cut-scene (story.js pins it
   // to noon when entering the scene).
@@ -181,16 +159,14 @@ export function updateDayNight(dt:number){
   for(const c of cur.sky)desat(c,REAL_DESAT);
   desat(cur.fog,REAL_DESAT);desat(cur.hs,REAL_DESAT);desat(cur.hg,REAL_DESAT*0.6);
   desat(cur.sun,REAL_DESAT*0.5);desat(cur.cloud,REAL_DESAT*0.7);
-  skyAccum+=dt;
-  if(skyAccum>=.08){skyAccum=0;drawSky();} // redesenho/upload do céu throttlado (~12fps)
-
+  sky.time.value=twinkleT;
   scene.fog!.color.copy(cur.fog);
   // Fog: out in Divinolândia a long, light haze so the green serras around the town read
   // on the horizon (the town is drawn in a few big batches, the far serra is one coarse
   // mesh). Inside the off-map rooms a short one (they are small and enclosed).
   const inside=!!state.interior;
-  (scene.fog as THREE.Fog).near=inside?100:140;
-  const fogFar=inside?200:2600;
+  (scene.fog as THREE.Fog).near=inside?100:15;
+  const fogFar=inside?200:1930;
   (scene.fog as THREE.Fog).far=fogFar;
   // REGRA MESTRA (só desenha o que o jogador VÊ): o plano FAR da câmera acompanha a
   // névoa. Tudo além de `fogFar` já é 100% opaco de neblina — invisível —, então deixar
@@ -208,42 +184,34 @@ export function updateDayNight(dt:number){
   // Bloom is a NIGHT-only effect (the neon glow — lit windows, signs, lamps, headlights,
   // flashes): the post-processing pipeline switches on after dusk and off after dawn, with
   // hysteresis so it never flickers, and its strength ramps up from ~0 at the switch so
-  // there is no visible pop. By day the game renders straight to the screen (cheaper).
+  // there is no visible pop. Daylight skips the bloom pyramid.
   {const nightF=clamp(1-(cur.sunI-.5)/1.3,0,1);
    const on=nightF>(bloomNight?.45:.5);
    if(on!==bloomNight){bloomNight=on;setNightBloom(on);}
    const ramp=clamp((nightF-.45)/.2,0,1);
    setBloomStrength((.3+nightF*1.1)*ramp,.92-nightF*.32);}
-  hemi.color.copy(cur.hs);hemi.groundColor.copy(cur.hg);hemi.intensity=cur.hI;
-  dlight.color.copy(cur.sun);dlight.intensity=cur.sunI;
-  for(const c of clouds){
-    (c.material as THREE.SpriteMaterial).color.copy(cur.cloud);
-    (c.material as THREE.SpriteMaterial).opacity=c.userData.op0*(.55+.45*clamp(cur.sunI/2.2,0,1));
-  }
+  hemi.color.copy(cur.hs);hemi.groundColor.copy(cur.hg);hemi.intensity=cur.hI*1.92;
+  hemi.groundColor.multiplyScalar(1.46);
+  setReflectionLight(.075+cur.sunI*.34);
+  dlight.color.copy(cur.sun);dlight.intensity=cur.sunI*1.18;
   starMat.opacity=cur.star*(.82+.18*Math.sin(twinkleT*2.3));
 
   // Posição do sol/lua: nasce no leste (+x), se põe no oeste (-x)
   const th=(tod-.25)*Math.PI*2,sx=Math.cos(th),sy=Math.sin(th);
-  const horiz=clamp(1-Math.abs(sy)/.3,0,1); // proximidade do horizonte
-
-  sunSpr.position.set(sx*720,sy*500+18,-430);
-  const s=420+horiz*80;   // the glare (the disc is ~7 % of it); a little wider near the horizon
-  sunSpr.scale.set(s,s,1);
-  sunMat.color.copy(cur.sun).lerp(SUNSET_TINT,horiz*.35);
-  sunMat.opacity=clamp((sy+.07)/.11,0,1);
-
-  moonSpr.position.set(-sx*720,-sy*470+24,-430);
+  // Track the same arc for the disc and projected shadows. The noon light
+  // comes from the east side of the square, grazing the Matriz façade.
+  const east=sx*.85+.42*sy;
+  sky.toSun.set(east,sy,-.50).normalize();
+  moonSpr.position.set(-east*850,-sy*850,-425);
   moonMat.opacity=clamp((-sy+.07)/.13,0,1)*.95;
-
-  glowSpr.position.set(sx*700,42,-426);
-  glowMat.opacity=Math.pow(horiz,1.5)*.45;      // a soft band of warm light at the horizon, not a blaze
-
-  // Direção da luz: sol de dia, lua à noite (troca no escuro, intensidade baixa)
-  if(sy>=0)sunDir.set(sx*.85,Math.max(sy,.16),-.5).normalize();
-  else sunDir.set(-sx*.85,Math.max(-sy,.16),-.5).normalize();
+  sunDir.set(sy>=0?east:-east,Math.max(Math.abs(sy),.10),-.5).normalize();
 
   // Faróis: acendem gradualmente quando o sol se aproxima do horizonte
   const nightF=clamp((.06-sy)/.14,0,1);
+  lightLevel.value=clamp((.15-sy)/.20,0,1);
+  lantern.emissiveIntensity=.12+lightLevel.value*7;
+  posteLampMat.color.copy(BULB_NIGHT).multiplyScalar(.62+lightLevel.value*5);
+  headlampLevel.value=nightF;
   beamMat.visible=nightF>0;
   beamMat.opacity=nightF*.5;
 

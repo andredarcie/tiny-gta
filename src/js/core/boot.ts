@@ -21,6 +21,7 @@ import '@/core/storage-migrate.ts';
 // Only the latin subsets/weights the CSS actually uses.
 // The interior-paulista look: Alfa Slab One = the hand-painted shop lettering (letreiro);
 // Barlow Condensed = the road and street signs (placas); Yellowtail = painted script.
+import '@fontsource-variable/outfit';
 import '@fontsource/alfa-slab-one/latin-400.css';
 import '@fontsource/barlow-condensed/latin-500.css';
 import '@fontsource/barlow-condensed/latin-600.css';

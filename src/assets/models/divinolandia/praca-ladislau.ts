@@ -1,3 +1,4 @@
+import {lantern} from './superficies.ts';
 import * as THREE from 'three';
 import {SQUARES} from '@/world/divinolandia/sites-table.ts';
 import {matte} from '../matte.ts';
@@ -27,7 +28,7 @@ const W0=2.4;
 const FRONT_ST=14.1;
 const hedgeM=leafMat(0x37542e),shrubLowM=leafMat(0x5a7a3a),hydM=leafMat(0x8090c4);
 const marigoldM=leafMat(0xd8b03a),fenceM=matte({color:0xf1efe9}),saintM=matte({color:0xf4f2ec});
-const poleM=matte({color:0x8d9296}),lampM=matte({color:0xf2efe2,emissive:0x5a4c2c});
+const poleM=matte({color:0x8d9296}),lampM=lantern;
 
 function box(g:THREE.Object3D,m:THREE.Material,w:number,h:number,d:number,x:number,y:number,z:number):THREE.Mesh{
   const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);b.position.set(x,y+h/2,z);b.castShadow=true;b.receiveShadow=true;g.add(b);return b;
@@ -49,7 +50,7 @@ function streetLamp():THREE.Group{
   return g;
 }
 // the garden lamp of the Matriz (pm-front: a white post with two white globes on short arms)
-const globeM=matte({color:0xf6f4ee,emissive:0x6a6250}),whitePoleM=matte({color:0xeeece6});
+const globeM=lantern,whitePoleM=matte({color:0xeeece6});
 function globeLamp():THREE.Group{
   const g=new THREE.Group();
   const p=new THREE.Mesh(new THREE.CylinderGeometry(.05,.08,3.4,8),whitePoleM);p.position.y=1.7;g.add(p);

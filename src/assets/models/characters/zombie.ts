@@ -4,7 +4,7 @@ import {buildToonPlayer} from './pedestrian.ts';
 import {bakeGeometry,bakedMat} from '../bake.ts';
 
 // A ZOMBIE — one of the buried rednecks, risen (the story's third mission,
-// js/story/zombies.ts). The same box doll as everyone, with grey-green rotten skin,
+// js/story/zombies.ts). The same body as everyone, with grey-green rotten skin,
 // torn filthy flannel, blood soaked over the chest, the face and one forearm, and
 // dead red eyes; the body is left a little crooked (one shoulder hanging, the head
 // lolling) — the AI poses the outstretched arms every frame.
@@ -17,7 +17,6 @@ const denim=[0x2e3a4a,0x3a3f46,0x33302a];
 const SKIN=0x7f9a6e;                                    // rotten grey-green
 const bloodM=matte({color:0x6a0d0d});
 const darkBloodM=matte({color:0x3d0707});
-const eyeM=matte({color:0xd11f1f});
 const boneM=matte({color:0xe8e3d2});
 
 const pick=(a: number[])=>a[Math.floor(Math.random()*a.length)];
@@ -34,27 +33,25 @@ function gore(bone: THREE.Object3D,parts: [THREE.Material,[number,number,number]
 }
 
 function build(): THREE.Group{
-  const g=buildToonPlayer({color:pick(flannel),pantsColor:pick(denim),skin:SKIN});
+  const g=buildToonPlayer({color:pick(flannel),pantsColor:pick(denim),skin:SKIN,eyes:0xd11f1f});
   const l=g.userData.limbs;
   const spine=l.head.parent as THREE.Object3D;
   // chest: a soaked patch, a torn hole with a rib showing, drips down the belly
   gore(spine,[
-    [bloodM,[.24,.2,.02],[.03,.02,.112]],
-    [darkBloodM,[.09,.09,.022],[-.07,.08,.114]],
-    [boneM,[.08,.018,.024],[-.07,.09,.116]],
-    [bloodM,[.05,.16,.02],[.08,-.12,.112]],
+    [bloodM,[.2,.17,.016],[.02,.03,.135]],
+    [darkBloodM,[.08,.08,.018],[-.06,.09,.14]],
+    [boneM,[.07,.016,.02],[-.06,.1,.146]],
+    [bloodM,[.05,.15,.016],[.07,-.11,.125]],
   ]);
   // head: red eyes, a bloody mouth, a gash on the scalp
   gore(l.head,[
-    [eyeM,[.05,.05,.02],[-.06,.18,.138]],
-    [eyeM,[.05,.05,.02],[.06,.18,.138]],
-    [bloodM,[.12,.07,.02],[0,.07,.137]],
-    [darkBloodM,[.12,.04,.2],[.04,.3,0]],
+    [bloodM,[.05,.024,.012],[0,.078,.155]],
+    [darkBloodM,[.07,.016,.12],[.025,.266,.025]],
   ]);
   // one forearm chewed up
   gore(l.rightForearm,[
-    [bloodM,[.1,.14,.1],[.03,-.1,0]],
-    [boneM,[.03,.08,.03],[.03,-.2,.03]],
+    [bloodM,[.085,.13,.085],[0,-.09,0]],
+    [boneM,[.022,.07,.022],[0,-.18,.028]],
   ]);
   g.userData.zombie=true;
   return g;

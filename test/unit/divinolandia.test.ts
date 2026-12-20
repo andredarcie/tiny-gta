@@ -164,11 +164,37 @@ describe('Divinolândia town geometry builds cleanly from the baked data', () =>
 });
 
 // The surveyed street (Rua José Augusto Machado, lot by lot from Street View).
-import { LOTS, TREES, SURFACE, RUA } from '@/world/divinolandia/ruas/jose-augusto-machado.ts';
+import { LOTS, TREES, SURFACE, RUA, ROSA_AT, SPEC as machado } from '@/world/divinolandia/ruas/jose-augusto-machado.ts';
 import { buildFachada } from '../../src/assets/models/divinolandia/fachada.ts';
-import CasaRosa from '../../src/assets/models/divinolandia/casa-rosa-esquina.ts';
+import CasaRosa, { ROSA_D, ROSA_W, ROSA_SOLIDS } from '../../src/assets/models/divinolandia/casa-rosa-esquina.ts';
+import { SPEC as francisco } from '@/world/divinolandia/ruas/francisco-pereira-de-souza.ts';
 
 describe('Rua José Augusto Machado (surveyed)', () => {
+  it('reserves the full side of nº 248 through the uphill garage on Francisco Pereira', () => {
+    const crossing = francisco.cross.at(-2)!;
+    const end = crossing + (francisco.crossHw ?? 3.6) + 2.2 + ROSA_D;
+    const neighbours = francisco.lots.filter(l => l.side === 'S' && l.s1 > crossing);
+    const next = Math.min(...neighbours.map(l => l.s0));
+    expect(next).toBeCloseTo(end, 5);
+    expect(francisco.keepOut?.some(strip => strip.side === 'S' && strip.s0 <= crossing && strip.s1 === next)).toBe(true);
+  });
+  it('joins the meter wall of nº 248 to the adjoining fence without overlapping it', () => {
+    const corner = ROSA_AT - (machado.crossHw ?? 3.6) - 2.2;
+    const fenceEnd = Math.max(...LOTS.filter(l => l.side === 'S' && l.s1 < corner).map(l => l.s1));
+    expect(corner - ROSA_W).toBeCloseTo(fenceEnd, 5);
+    expect(ROSA_SOLIDS.some(([x0,,z0]) => x0 === -ROSA_W && z0 === 0)).toBe(true);
+  });
+  it('blocks both garage doors and the garden wall while leaving the sidewalks clear', () => {
+    const solid = (x: number, z: number, y: number) => ROSA_SOLIDS.some(([x0,x1,z0,z1,top]) =>
+      x >= x0 && x <= x1 && z >= z0 && z <= z1 && y < top);
+    expect(solid(-12, .1, .65)).toBe(true);
+    expect(solid(.2, 22, 3.3)).toBe(true);
+    expect(solid(.1, 11, 1.6)).toBe(true);
+    for (let i = 0; i < ROSA_D; i += .25) {
+      expect(solid(1.2, i, 0)).toBe(false);
+      expect(solid(-i, -1, 0)).toBe(false);
+    }
+  });
   it('lots never overlap on a side and stay clear of the cross streets', () => {
     const cross = [0, 100, 172, 272, 367];
     for (const side of ['N', 'S'] as const) {

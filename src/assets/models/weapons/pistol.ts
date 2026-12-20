@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {polished} from '../reflections.ts';
 import {mergeWeaponMeshes} from './weapon-merge.ts';
 
 // Pistola PADRÃO do open-world: uma semi-automática cinza estilo Colt M1911 — o
@@ -11,10 +12,10 @@ const K=0.0045;                 // 1 mm -> unidades do jogo
 const mm=(v:number)=>v*K;
 const yBore=mm(22);             // eixo do cano logo acima da origem (a mão segura aqui)
 
-const slideMat=new THREE.MeshStandardMaterial({color:0x70747c,roughness:.34,metalness:.95});
-const frameMat=new THREE.MeshStandardMaterial({color:0x3c3f47,roughness:.45,metalness:.7});
+const slideMat=polished({color:0x737985,roughness:.3,metalness:.79});
+const frameMat=polished({color:0x3c3f47,roughness:.45,metalness:.7});
 const gripMat=new THREE.MeshStandardMaterial({color:0x2a1d14,roughness:.85,metalness:.05});
-const steelMat=new THREE.MeshStandardMaterial({color:0x9ca0a8,roughness:.25,metalness:1});
+const steelMat=polished({color:0x9ca0a8,roughness:.25,metalness:1});
 const boreMat=new THREE.MeshBasicMaterial({color:0x050507});
 const dotMat=new THREE.MeshBasicMaterial({color:0xe9eef2}); // pontos brancos da mira
 const glowMat=new THREE.MeshBasicMaterial({color:0xffd24a,transparent:true,opacity:.25});
@@ -54,7 +55,7 @@ export function makePistolModel({pickup=false}:{pickup?:boolean}={}): THREE.Grou
   g.add(box(mm(5),mm(5),mm(5),dotMat,0,yTop+mm(8),zMuzzle-mm(18),0,0,0,false));
   g.add(box(mm(34),mm(12),mm(10),slideMat,0,yTop+mm(4),slideCz-slideLen/2+mm(12)));
   for(const dx of[-mm(10),mm(10)])
-    g.add(box(mm(5),mm(5),mm(5),dotMat,dx,yTop+mm(5),slideCz-slideLen/2+mm(12),0,0,0,false));
+    g.add(box(mm(5),mm(5),mm(5),dotMat,dx,yTop+mm(5),slideCz-slideLen/2+mm(7),0,0,0,false));
 
   // ---- CÃO EXTERNO (spur hammer): a assinatura do 1911 na traseira ----
   const hammer=new THREE.Group();

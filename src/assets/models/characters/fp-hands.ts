@@ -109,22 +109,47 @@ export function buildHand(skinMat: THREE.Material,side=1,shape: Shape='grip'): T
   return handMesh(skinMat,side,shape);
 }
 
+// Twill weave and a double-stitched seam. One repeat wraps an entire sleeve.
+function cotton(){
+  if(typeof document==='undefined')return null;
+  const canvas=document.createElement('canvas');
+  canvas.width=canvas.height=512;
+  const ctx=canvas.getContext('2d')!,pixels=ctx.createImageData(512,512);
+  let seed=77;
+  for(let y=0;y<512;y++)for(let x=0;x<512;x++){
+    seed=Math.imul(seed,1664525)+1013904223|0;
+    const i=(y*512+x)*4;
+    const thread=((x+y)%6<3?7:-7)+(y%3===1?9:0);
+    const seam=Math.min(Math.abs(x-130),Math.abs(x-385));
+    const v=209+thread+(seed>>>27)-(seam<3?68:seam<10?18:0);
+    pixels.data[i]=pixels.data[i+1]=pixels.data[i+2]=v;
+    pixels.data[i+3]=255;
+  }
+  ctx.putImageData(pixels,0,0);
+  ctx.fillStyle='rgba(255,255,255,.8)';
+  for(const x of [124,136,379,391])for(let y=0;y<512;y+=9)ctx.fillRect(x,y,2,5);
+  const map=new THREE.CanvasTexture(canvas);
+  map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;
+  return map;
+}
+const weave=cotton();
+
 // The shirt sleeve: an oval, slightly tapered tube (forearms are wider than deep) with a
 // few soft fabric folds. Kept 0.3 m tall and centred so callers can stretch it on Y.
 function sleeveGeometry(): THREE.BufferGeometry{
-  const g=new THREE.CylinderGeometry(.041,.046,.3,22,12,false);
+  const g=new THREE.CylinderGeometry(.041,.046,.3,32,32,false);
   const p=g.attributes.position;
   for(let i=0;i<p.count;i++){
     const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
     const a=Math.atan2(z,x);
-    const fold=1+.045*Math.sin(y*58+Math.sin(a*3)*1.4)*Math.max(0,Math.cos(a*2+y*9)); // soft creases
+    const fold=1+.061*Math.sin(y*106+Math.sin(a*3)*1.4)*(.65+.35*Math.cos(a*2+y*9)); // soft creases
     p.setXYZ(i,x*fold*1.08,y,z*fold*.86);
   }
   g.computeVertexNormals();
   return g;
 }
 const SLEEVE_GEO=sleeveGeometry();
-const CUFF_GEO=new THREE.CylinderGeometry(.044,.044,.022,22,1,true).applyMatrix4(new THREE.Matrix4().makeScale(1.1,1,.88));
+const CUFF_GEO=new THREE.CylinderGeometry(.043,.045,.023,32,1,false).applyMatrix4(new THREE.Matrix4().makeScale(1.1,1,.88));
 
 // A full arm: hand + the shirt sleeve with its cuff, hanging toward the elbow. The arm
 // exposes userData {hand, fist, sleeve, cuff} so rigs can pose and stretch it.
@@ -138,8 +163,10 @@ function buildArm(skinMat: THREE.Material,sleeveMat: THREE.Material,side: number
   const fore=new THREE.Mesh(SLEEVE_GEO,sleeveMat);
   fore.position.set(0,-.19,.02);
   fore.castShadow=false;
-  const cuff=new THREE.Mesh(CUFF_GEO,sleeveMat);
-  cuff.position.set(0,-.052,.0);cuff.castShadow=false;
+  const rib=sleeveMat.clone() as THREE.MeshStandardMaterial;
+  rib.color.multiplyScalar(.58);rib.map=null;
+  const cuff=new THREE.Mesh(CUFF_GEO,rib);
+  cuff.position.set(0,-.045,.016);cuff.castShadow=false;
   arm.add(fore,cuff);
   arm.userData.hand=hand;arm.userData.fist=fist;arm.userData.sleeve=fore;arm.userData.cuff=cuff;
   arm.rotation.set(-.5,0,side*.32);                       // down-back-outward toward the corner
@@ -149,7 +176,7 @@ function buildArm(skinMat: THREE.Material,sleeveMat: THREE.Material,side: number
 export function makeFpHands({skin=0xd9a06b,sleeve=0x19e3ff}: {skin?: number; sleeve?: number}={}): THREE.Group{
   const g=new THREE.Group();
   const skinMat=new THREE.MeshStandardMaterial({color:skin,roughness:.85});
-  const sleeveMat=new THREE.MeshStandardMaterial({color:sleeve,roughness:.92});
+  const sleeveMat=new THREE.MeshStandardMaterial({color:sleeve,roughness:.92,map:weave});
   // right hand on the grip (toward the viewer); left hand forward, supporting the barrel
   const right=buildArm(skinMat,sleeveMat,1);
   right.position.set(.04,-.05,.06);

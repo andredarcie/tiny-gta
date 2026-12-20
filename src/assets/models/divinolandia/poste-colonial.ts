@@ -1,3 +1,4 @@
+import {lantern as glassM} from './superficies.ts';
 import * as THREE from 'three';
 import {matte} from '../matte.ts';
 
@@ -5,7 +6,7 @@ import {matte} from '../matte.ts';
 // View: a moulded base, a slim fluted shaft, two curled arms carrying lanterns and a third
 // lantern on top (white glass in a black frame under a little pointed cap). ~4 m tall.
 // build() is pure; origin on the ground. The glass glows faintly so it reads at dusk.
-const ironM=matte({color:0x1d1f22}),glassM=matte({color:0xf2efe2,emissive:0x6a5a34});
+const ironM=matte({color:0x1d1f22});
 const lanternG=((): THREE.BufferGeometry[]=>{
   const body=new THREE.CylinderGeometry(.13,.09,.34,6,1,true);body.translate(0,.17,0);
   const cap=new THREE.ConeGeometry(.17,.16,6);cap.translate(0,.42,0);

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {matte} from '../matte.ts';
+import {lightLevel} from './superficies.ts';
 import {telhaTexture,ROOF_TILE_M} from './texturas.ts';
 
 // Igreja Matriz do Divino Espírito Santo, Divinolândia — rebuilt 1:1 from the satellite
@@ -22,12 +23,46 @@ import {telhaTexture,ROOF_TILE_M} from './texturas.ts';
 const WALL=0xf4efe4,PINK=0xdc8a78;
 const wallM=matte({color:WALL}),pinkM=matte({color:PINK}),darkM=matte({color:0x2a2622});
 const tileBaseM=matte({color:0xffffff,map:baseTileTexture()});
-const glassM=matte({color:0xffffff,map:stainedTexture(),emissive:0x0d1424});
+const stained=stainedTexture();
+const glassM=matte({color:0xffffff,map:stained,emissiveMap:stained,emissive:0xffffff});
+glassM.onBeforeCompile=shader=>{
+  shader.uniforms.night=lightLevel;
+  shader.fragmentShader='uniform float night;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>',
+    '#include <emissivemap_fragment>\ntotalEmissiveRadiance*=.08+night*3.35;');
+};
 const plainGlassM=matte({color:0x2c3a52});
 const cobogoM=matte({color:0xffffff,map:cobogoTexture()});
 const balM=matte({color:PINK,map:balusterTexture(),transparent:true,alphaTest:.5,side:THREE.DoubleSide});
 const roofM=matte({color:0xe0aa86,map:telhaTexture(),side:THREE.DoubleSide});
 const shutterM=matte({color:0x7f9f86}),doorM=matte({color:0x4a3324}),stepM=matte({color:0xcfc8bb});
+
+// The church is batched into world coordinates. Recover its local axes for
+// the wash of the floodlights at the foot of the tower and the main arch.
+const churchFrame=new THREE.Matrix4();
+export function setChurchFrame(church:THREE.Group){
+  church.updateMatrix();
+  churchFrame.copy(church.matrix).invert();
+}
+for(const material of [wallM,pinkM,cobogoM,stepM]){
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.churchFrame={value:churchFrame};
+    shader.uniforms.night=lightLevel;
+    shader.vertexShader='varying vec3 wallPos;uniform mat4 churchFrame;\n'+shader.vertexShader.replace(
+      '#include <begin_vertex>','#include <begin_vertex>\nwallPos=(churchFrame*modelMatrix*vec4(position,1.)).xyz;');
+    shader.fragmentShader='varying vec3 wallPos;uniform float night;\n'+shader.fragmentShader.replace(
+      '#include <opaque_fragment>',`
+        float h=max(0.,wallPos.y);
+        float dz=min(abs(abs(wallPos.z)-3.6),abs(wallPos.z-9.3));
+        float spread=1.15+h*.18;
+        float wash=exp(-dz*dz/(spread*spread))*exp(-h*.105);
+        float tower=smoothstep(6.5,7.,wallPos.z)*smoothstep(17.2,18.,wallPos.x);
+        wash+=tower*.45*exp(-abs(h-20.)*.14);
+        outgoingLight+=night*diffuseColor.rgb*vec3(1.45,.77,.31)*(.08+wash);
+        outgoingLight*=.68+.32*smoothstep(-.6,2.5,wallPos.y);
+        #include <opaque_fragment>
+      `);
+  };
+}
 
 export const NAVE={x0:-16,x1:18,z:6.25,H:13.2},AISLE={z:10,H:6.2};
 export const TOWER={x0:17.8,x1:22.8,z0:6.8,z1:11.8,H:30.5};

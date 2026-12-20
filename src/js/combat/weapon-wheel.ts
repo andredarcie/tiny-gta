@@ -132,120 +132,176 @@ function draw(){
   const{R,r,cx,cy}=dims();
   const ease=openT*openT*(3-2*openT);
 
-  // Vinheta de foco: escurece as bordas e acompanha a abertura (fade suave).
-  const vg=ctx.createRadialGradient(cx,cy,Math.min(cssW,cssH)*.12,cx,cy,Math.max(cssW,cssH)*.6);
-  vg.addColorStop(0,'rgba(4,1,10,0)');
-  vg.addColorStop(1,'rgba(4,1,10,'+(.5*ease).toFixed(3)+')');
+  // Focus vignette: softly darkens the viewport edges as the wheel opens.
+  const vg=ctx.createRadialGradient(cx,cy,Math.min(cssW,cssH)*.14,cx,cy,Math.max(cssW,cssH)*.62);
+  vg.addColorStop(0,'rgba(12,10,22,0)');
+  vg.addColorStop(1,'rgba(12,10,22,'+(.56*ease).toFixed(3)+')');
   ctx.fillStyle=vg;
   ctx.fillRect(0,0,cssW,cssH);
 
   ctx.save();
   ctx.translate(cx,cy);
-  const sc=.7+.3*ease;
+  const sc=.78+.22*ease;
   ctx.scale(sc,sc);
   ctx.globalAlpha=ease;
 
-  // Halo rosado atrás do anel, dá profundidade.
-  const halo=ctx.createRadialGradient(0,0,r*.6,0,0,R*1.28);
-  halo.addColorStop(0,'rgba(176,64,40,.20)');
-  halo.addColorStop(.6,'rgba(40,30,20,.10)');
+  // Soft rose ambient halo behind the radial ring.
+  const halo=ctx.createRadialGradient(0,0,r*.7,0,0,R*1.26);
+  halo.addColorStop(0,'rgba(255,146,180,.18)');
+  halo.addColorStop(.62,'rgba(36,30,58,.10)');
   halo.addColorStop(1,'rgba(0,0,0,0)');
   ctx.fillStyle=halo;
-  ctx.beginPath();ctx.arc(0,0,R*1.28,0,Math.PI*2);ctx.fill();
+  ctx.beginPath();ctx.arc(0,0,R*1.26,0,Math.PI*2);ctx.fill();
 
-  const seg=2*Math.PI/n,gap=Math.min(.05,seg*.12);
+  const seg=2*Math.PI/n,gap=Math.min(.045,seg*.11);
+  const band=R-r;
+  // Scale glyphs to fit inside both the radial band (leaving outer room for ammo) and the angular chord.
+  const midChord=2*Math.PI*(r+band*.44)/Math.max(6,n);
+  const baseScale=Math.min((band*.52)/60,(midChord*.74)/64);
+
   for(let i=0;i<n;i++){
     const a=segAngle(i),on=i===sel,it=items[i];
-    const oR=R+(on?12:0);                  // o setor escolhido "salta" pra fora
+    const oR=R+(on?10:0);
     const empty=!it.infinite&&it.ammo<=0;
-    // Setor anelar com preenchimento em gradiente radial.
+    const a0=a-seg/2+gap,a1=a+seg/2-gap;
+
     ctx.beginPath();
-    ctx.arc(0,0,oR,a-seg/2+gap,a+seg/2-gap);
-    ctx.arc(0,0,r,a+seg/2-gap,a-seg/2+gap,true);
+    ctx.arc(0,0,oR,a0,a1);
+    ctx.arc(0,0,r,a1,a0,true);
     ctx.closePath();
+
     const g=ctx.createRadialGradient(0,0,r,0,0,oR);
-    if(on){g.addColorStop(0,'rgba(200,90,60,.40)');g.addColorStop(1,'rgba(176,64,40,.62)');}
-    else  {g.addColorStop(0,'rgba(36,28,22,.48)'); g.addColorStop(1,'rgba(18,14,10,.7)');}
+    if(on){
+      g.addColorStop(0,'rgba(255,232,238,.28)');
+      g.addColorStop(.55,'rgba(255,146,180,.48)');
+      g.addColorStop(1,'rgba(235,104,152,.72)');
+    }else{
+      g.addColorStop(0,'rgba(28,25,45,.72)');
+      g.addColorStop(1,'rgba(17,15,29,.88)');
+    }
     ctx.fillStyle=g;
-    if(on){ctx.shadowColor='rgba(0,0,0,.5)';ctx.shadowBlur=10;}
+    if(on){ctx.shadowColor='rgba(12,8,24,.55)';ctx.shadowBlur=12;}
     ctx.fill();
     ctx.shadowBlur=0;
-    ctx.lineWidth=on?2.6:1.1;
-    ctx.strokeStyle=on?'rgba(243,239,228,.95)':'rgba(255,233,201,.14)';
+
+    ctx.lineWidth=on?2.2:1;
+    ctx.strokeStyle=on?'rgba(255,230,238,.96)':'rgba(255,249,244,.14)';
     ctx.stroke();
-    // Glifo da arma no meio do setor (sombra leve no destacado p/ contraste).
-    const gm=(oR+r)/2;
+
+    // Crisp rose highlight bar along the outer arc of the active slice.
+    if(on){
+      ctx.beginPath();
+      ctx.arc(0,0,oR-1,a0+.01,a1-.01);
+      ctx.lineWidth=3.5;
+      ctx.strokeStyle='#ff92b4';
+      ctx.stroke();
+    }
+
+    // Weapon glyph positioned cleanly in the inner-middle portion of the wedge.
+    const gm=r+(oR-r)*(it.infinite?.5:.43);
     ctx.save();
     ctx.translate(Math.cos(a)*gm,Math.sin(a)*gm);
-    const gs=(R-r)/64*(on?1.05:.8);
+    const gs=baseScale*(on?1.16:.94);
     ctx.scale(gs,gs);
-    ctx.globalAlpha=empty?ease*.34:ease;
-    if(on){ctx.shadowColor='rgba(0,0,0,.55)';ctx.shadowBlur=6;}
+    ctx.globalAlpha=empty?ease*.32:ease;
+    if(on){ctx.shadowColor='rgba(12,8,24,.55)';ctx.shadowBlur=6;}
     paintWeaponGlyph(ctx,it.id!);
     ctx.restore();
-    // Munição na borda externa (∞ omitido).
+
+    // Ammo readout tucked cleanly near the outer rim, guaranteed clear of the weapon glyph.
     if(!it.infinite){
+      const ar=oR-Math.max(12,band*.12);
       ctx.save();
-      ctx.translate(Math.cos(a)*(oR-13),Math.sin(a)*(oR-13));
-      ctx.fillStyle=empty?'#e0705a':'#ffe9b0';
-      ctx.font='700 11px "Barlow Condensed",monospace';
+      ctx.translate(Math.cos(a)*ar,Math.sin(a)*ar);
+      ctx.fillStyle=empty?'#ff6f7d':(on?'#fff9f4':'#f3dbe5d9');
+      ctx.font=(on?'800 ':'700 ')+Math.max(10,Math.round(band*.105))+'px "Outfit Variable",sans-serif';
       ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.shadowColor='rgba(12,10,22,.85)';ctx.shadowBlur=4;
       ctx.fillText(String(it.ammo),0,0);
       ctx.restore();
     }
   }
-  drawPointer(r,ptrA);   // ponteiro que desliza até o setor selecionado
+  drawPointer(r,ptrA);
   drawHub(r,items[sel]);
   ctx.restore();
-  // Dica de uso (fora do anel, embaixo) — não escala com a abertura.
+
+  // Bottom usage hint outside the wheel (unscaled during open animation).
   ctx.setTransform(dpr,0,0,dpr,0,0);
   ctx.globalAlpha=ease;
-  ctx.fillStyle='rgba(255,233,201,.72)';
-  ctx.font='700 12px "Barlow Condensed",monospace';
+  const hint=state.mobile?'Toque numa arma  ·  Toque no centro para fechar'
+                         :'Mire para escolher  ·  Solte para equipar';
+  ctx.font='600 12px "Outfit Variable",sans-serif';
+  const tw=ctx.measureText(hint).width+24;
+  const hy=Math.min(cssH-22,cy+R+34);
+  ctx.fillStyle='rgba(23,21,39,.72)';
+  ctx.beginPath();
+  if(ctx.roundRect)ctx.roundRect(cx-tw/2,hy-12,tw,24,12);
+  else ctx.rect(cx-tw/2,hy-12,tw,24);
+  ctx.fill();
+  ctx.strokeStyle='rgba(255,249,244,.16)';ctx.lineWidth=1;ctx.stroke();
+  ctx.fillStyle='rgba(255,249,244,.86)';
   ctx.textAlign='center';ctx.textBaseline='middle';
-  ctx.fillText(state.mobile?'TOQUE NUMA ARMA  •  TOQUE NO CENTRO PARA FECHAR'
-                          :'MIRE PARA ESCOLHER  •  SOLTE PARA EQUIPAR',cx,cy+R+30);
+  ctx.fillText(hint,cx,hy+.5);
   ctx.globalAlpha=1;
 }
 
-// Ponteiro triangular logo dentro do anel, apontando o setor destacado.
+// Triangular selection pointer hugging the inner hub edge.
 function drawPointer(r: number,ang: number){
   if(!ctx)return;
   ctx.save();
   ctx.rotate(ang);
-  ctx.translate(r-3,0);
+  ctx.translate(r-4,0);
   ctx.beginPath();
-  ctx.moveTo(11,0);ctx.lineTo(-3,-8);ctx.lineTo(-3,8);ctx.closePath();
-  ctx.fillStyle='rgba(240,190,58,.96)';
-  ctx.shadowColor='rgba(176,64,40,.9)';ctx.shadowBlur=12;
+  ctx.moveTo(10,0);ctx.lineTo(-3,-7);ctx.lineTo(-3,7);ctx.closePath();
+  ctx.fillStyle='#ff92b4';
+  ctx.shadowColor='rgba(255,146,180,.85)';ctx.shadowBlur=10;
   ctx.fill();
   ctx.restore();
 }
 
 function drawHub(r: number,it: InventoryItem|undefined){
   if(!ctx||!it)return;
-  // Disco central com gradiente + brilho rosado na borda.
-  const hub=ctx.createRadialGradient(0,-r*.35,r*.15,0,0,r);
-  hub.addColorStop(0,'rgba(40,32,25,.96)');
-  hub.addColorStop(1,'rgba(20,16,12,.96)');
-  ctx.beginPath();ctx.arc(0,0,r-5,0,Math.PI*2);
+  const hub=ctx.createRadialGradient(0,-r*.35,r*.12,0,0,r);
+  hub.addColorStop(0,'rgba(40,35,62,.95)');
+  hub.addColorStop(1,'rgba(20,18,34,.96)');
+  ctx.beginPath();ctx.arc(0,0,r-6,0,Math.PI*2);
   ctx.fillStyle=hub;ctx.fill();
-  ctx.lineWidth=2;ctx.strokeStyle='rgba(243,239,228,.6)';
-  ctx.shadowColor='rgba(176,64,40,.5)';ctx.shadowBlur=14;
+  ctx.lineWidth=1.8;ctx.strokeStyle='rgba(255,220,232,.34)';
+  ctx.shadowColor='rgba(255,146,180,.35)';ctx.shadowBlur=14;
   ctx.stroke();ctx.shadowBlur=0;
   ctx.textAlign='center';ctx.textBaseline='middle';
-  // Nome (auto-ajusta o tamanho pra caber no hub).
-  const maxW=(r-8)*1.7;
+
+  // Weapon name, auto-fitted to the inner hub diameter.
+  const maxW=(r-12)*1.66;
   let fs=Math.round(r*.2);
-  ctx.font='700 '+fs+'px "Barlow Condensed",monospace';
-  while(fs>8&&ctx.measureText(it.name).width>maxW){fs--;ctx.font='700 '+fs+'px "Barlow Condensed",monospace';}
-  ctx.fillStyle='#fff';
-  ctx.fillText(it.name,0,-fs*.55);
-  // Munição.
-  const ammo=it.infinite?'∞':(it.ammo+' / '+it.max);
-  ctx.fillStyle=it.infinite?'#f3efe4':(it.ammo<=0?'#e0705a':'#ffe9b0');
-  ctx.font='700 '+Math.round(r*.17)+'px "Barlow Condensed",monospace';
-  ctx.fillText(ammo,0,fs*.85);
+  ctx.font='700 '+fs+'px "Outfit Variable",sans-serif';
+  while(fs>9&&ctx.measureText(it.name).width>maxW){fs--;ctx.font='700 '+fs+'px "Outfit Variable",sans-serif';}
+  ctx.fillStyle='#fff9f4';
+  ctx.fillText(it.name,0,-fs*.58);
+
+  // Ammo counter styled to match the top-right combat HUD (current bright + reserve muted).
+  const ammoFs=Math.round(r*.165);
+  if(it.infinite){
+    ctx.fillStyle='#ffbfd3';
+    ctx.font='600 '+ammoFs+'px "Outfit Variable",sans-serif';
+    ctx.fillText('∞',0,fs*.72);
+  }else{
+    const now=String(it.ammo),res=String(it.max);
+    ctx.font='800 '+ammoFs+'px "Outfit Variable",sans-serif';
+    const wNow=ctx.measureText(now).width;
+    ctx.font='600 '+Math.round(ammoFs*.86)+'px "Outfit Variable",sans-serif';
+    const wRes=ctx.measureText(res).width;
+    const gapW=Math.max(6,ammoFs*.34);
+    const total=wNow+gapW+wRes;
+    const x0=-total/2;
+    ctx.textAlign='left';
+    ctx.fillStyle=it.ammo<=0?'#ff6f7d':'#fff9f4';
+    ctx.font='800 '+ammoFs+'px "Outfit Variable",sans-serif';
+    ctx.fillText(now,x0,fs*.72);
+    ctx.fillStyle='rgba(255,190,212,.82)';
+    ctx.font='600 '+Math.round(ammoFs*.86)+'px "Outfit Variable",sans-serif';
+    ctx.fillText(res,x0+wNow+gapW,fs*.74);
+  }
 }
 
 export function setupWheel(){

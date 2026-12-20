@@ -31,7 +31,7 @@ export const DEFAULTS: Settings={
   muted:false,    // kills the master bus (music + every SFX)
   shadows:true,   // directional-light shadows
   brightness:100, // 50..150 % -> toneMappingExposure (100 = the original 1.25)
-  fps:true,       // show the FPS readout (top-left)
+  fps:false,       // show the FPS readout (top-left)
   aimAssist:true, // gentle aim assist while aiming/on touch (read live by weapons.ts)
   bloom:true,     // glow on neon / lit windows / lamps / flashes
 };

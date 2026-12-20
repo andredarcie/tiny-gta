@@ -4,27 +4,35 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Divino City</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23224a82'/%3E%3Cpath fill='%23ffcf72' d='M7 27V7h7V4h4v3h7v20h-4V13H11v14z'/%3E%3Cpath fill='%23ef937d' d='M13 27V17l3-3 3 3v10z'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="src/css/style.css">
+<link rel="stylesheet" href="src/css/interface.css">
 </head>
 <body>
 <canvas id="game"></canvas>
 
 
 <div id="hud">
-  <div id="fps" style="position:absolute;top:max(10px,env(safe-area-inset-top));left:max(14px,env(safe-area-inset-left));font:600 11px 'Barlow Condensed',monospace;letter-spacing:1px;opacity:.85;text-shadow:1px 1px 0 #000,-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000"></div>
+  <div id="vitals">
+    <div id="health" role="meter" aria-label="Saúde" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3 12C-3 5 6-2 12 5c6-7 15 0 9 7Z"/></svg>
+      <div class="hud-meter"><div id="health-fill"></div></div>
+      <span id="health-val">100</span>
+    </div>
+    <div id="breath" aria-label="Fôlego">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1S4 10 4 14a8 8 0 0 0 16 0c0-4-8-13-8-13Z"/></svg>
+      <div class="hud-meter"><div id="breath-fill"></div></div>
+    </div>
+    <div id="fps"></div>
+  </div>
   <div id="vchud">
-    <div id="vc-stack">
-      <div id="clock">08:00</div>
-      <div id="money">$00000250</div>
-      <div id="health"><span id="health-heart">&#9829;</span><span id="health-val">100</span></div>
-      <div id="stars"><span class="s">★</span><span class="s">★</span><span class="s">★</span><span class="s">★</span><span class="s">★</span><span class="s">★</span></div>
-      <div id="breath" aria-hidden="true"><div id="breath-fill"></div></div>
-    </div>
+    <div id="stars" aria-label="Procurado"><span class="s"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.4 14.9 8.5l6.7.9-4.9 4.7 1.2 6.6L12 17.5 6.1 20.7l1.2-6.6-4.9-4.7 6.7-.9Z"/></svg></span><span class="s"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.4 14.9 8.5l6.7.9-4.9 4.7 1.2 6.6L12 17.5 6.1 20.7l1.2-6.6-4.9-4.7 6.7-.9Z"/></svg></span><span class="s"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.4 14.9 8.5l6.7.9-4.9 4.7 1.2 6.6L12 17.5 6.1 20.7l1.2-6.6-4.9-4.7 6.7-.9Z"/></svg></span><span class="s"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.4 14.9 8.5l6.7.9-4.9 4.7 1.2 6.6L12 17.5 6.1 20.7l1.2-6.6-4.9-4.7 6.7-.9Z"/></svg></span><span class="s"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.4 14.9 8.5l6.7.9-4.9 4.7 1.2 6.6L12 17.5 6.1 20.7l1.2-6.6-4.9-4.7 6.7-.9Z"/></svg></span><span class="s"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.4 14.9 8.5l6.7.9-4.9 4.7 1.2 6.6L12 17.5 6.1 20.7l1.2-6.6-4.9-4.7 6.7-.9Z"/></svg></span></div>
     <div id="weaponhud">
-      <canvas id="weapon-icon" width="64" height="64" aria-label="Ícone da arma"></canvas>
-      <div id="weapon-name">SOCO</div>
-      <div id="weapon-ammo"><span id="ammo-now">0</span><span id="ammo-max">/0</span></div>
+      <div id="weapon-ammo"><span id="ammo-now">0</span><span id="ammo-max">0</span></div>
+      <canvas id="weapon-icon" width="128" height="128" aria-label="Ícone da arma"></canvas>
+      <div id="weapon-name"></div>
     </div>
+    <div id="money">R$ 250</div>
   </div>
   <div id="crosshair" aria-hidden="true">
     <span class="ch-dot"></span>
@@ -42,12 +50,16 @@
   <div id="ffhud"></div>
   <div id="racehud"></div>
   <div id="weedhud"></div>
-  <div id="radio-hud" class="panel">
+  <div id="radio-hud">
     <div id="radio-name"></div>
     <div id="radio-tag"></div>
   </div>
-  <div id="mapwrap" class="panel"><div id="location"></div><canvas id="minimap" width="170" height="170"></canvas></div>
-  <div id="prompt" class="panel"></div>
+  <div id="mapwrap">
+    <div id="location"></div>
+    <canvas id="minimap" width="480" height="272" aria-label="Minimapa"></canvas>
+    <div id="clock">08:00</div>
+  </div>
+  <div id="prompt"></div>
   <div id="rampage"></div>
   <div id="msg"></div>
   <div id="bigtext"></div>
@@ -70,11 +82,24 @@
 </div>
 <div id="weapon-wheel" aria-hidden="true"><canvas id="ww-canvas"></canvas></div>
 <div id="rotate-device" role="status" aria-live="polite">GIRE O CELULAR</div>
-<div id="pauseov">
+<div id="pauseov" role="dialog" aria-modal="true" aria-labelledby="pause-title">
   <div class="pause-shell">
-    <div id="pause-title">PAUSADO</div>
+    <header class="pause-head">
+      <svg class="dc-mark" viewBox="0 0 108 64" aria-hidden="true">
+        <g fill="none" stroke="currentColor" stroke-width="3.5" transform="matrix(1 0 -.18 1 12 0)">
+          <path d="M2 5H24a27 27 0 1 1 0 54H2ZM16 18h8a14 14 0 0 1 0 28h-8Z"/>
+          <path d="M88 5H73a27 27 0 1 0 0 54h15V46H73a14 14 0 0 1 0-28h15Z"/>
+        </g>
+      </svg>
+      <h1 id="pause-title">Divino City</h1>
+    </header>
     <div id="pause-body"></div>
+    <div class="pause-keys"><span><kbd>↑</kbd><kbd>↓</kbd> Navegar</span><span><kbd>Enter</kbd> Selecionar</span><span><kbd>Esc</kbd> <span id="pause-escape"></span></span></div>
   </div>
+  <aside class="pause-place">
+    <div id="pause-location"></div>
+    <div class="pause-meta"><span id="pause-clock"></span><span id="pause-cash"></span></div>
+  </aside>
 </div>
 
 <div id="mg-intro" aria-hidden="true">
@@ -115,7 +140,7 @@
 <div id="modshop" aria-hidden="true">
   <div id="modshop-top">
     <div id="modshop-title">OFICINA DE TUNAGEM</div>
-    <div id="modshop-money">$0</div>
+    <div id="modshop-money">R$ 0</div>
     <button id="modshop-exit" type="button" aria-label="Pronto">PRONTO</button>
   </div>
   <div id="modshop-panel">
@@ -132,7 +157,7 @@
 <div id="clothesshop" aria-hidden="true">
   <div id="clothesshop-top">
     <div id="clothesshop-title">LOJA DE ROUPAS</div>
-    <div id="clothesshop-money">$0</div>
+    <div id="clothesshop-money">R$ 0</div>
     <button id="clothesshop-exit" type="button" aria-label="Pronto">PRONTO</button>
   </div>
   <div id="clothesshop-panel">
@@ -183,53 +208,47 @@
 
 <div id="fullmap" aria-hidden="true">
   <div class="fm-box">
-    <div class="fm-head">
-      <div class="fm-title">MAPA DA CIDADE</div>
-      <button id="fm-npcs" type="button" aria-pressed="false">MOSTRAR MORADORES</button>
-      <button id="fm-close" type="button" aria-label="Fechar mapa">&#10005;</button>
-    </div>
+    <aside class="fm-side">
+      <div class="fm-head">
+        <div class="fm-brand">
+          <svg class="dc-mark" viewBox="0 0 108 64" aria-hidden="true">
+            <g fill="none" stroke="currentColor" stroke-width="3.5" transform="matrix(1 0 -.18 1 12 0)">
+              <path d="M2 5H24a27 27 0 1 1 0 54H2ZM16 18h8a14 14 0 0 1 0 28h-8Z"/>
+              <path d="M88 5H73a27 27 0 1 0 0 54h15V46H73a14 14 0 0 1 0-28h15Z"/>
+            </g>
+          </svg>
+          <div>
+            <div class="fm-title">Mapa</div>
+            <div class="fm-sub">Divinolândia · SP</div>
+          </div>
+        </div>
+        <div class="fm-meta">
+          <div id="fm-location">Divinolândia</div>
+          <div class="fm-meta-row"><span id="fm-clock">08:00</span><span id="fm-cash">R$ 250</span></div>
+        </div>
+        <div class="fm-actions">
+          <button id="fm-npcs" type="button" aria-pressed="false">MOSTRAR MORADORES</button>
+          <button id="fm-close" type="button" aria-label="Fechar mapa">&#10005;</button>
+        </div>
+      </div>
+      <div class="fm-legend" aria-label="Legenda do mapa">
+        <div class="fm-leg-title">LEGENDA</div>
+        <div class="fm-leg-item"><i class="fm-dot fm-dot-player"></i><span>Sua posição</span></div>
+        <div class="fm-leg-item"><i class="fm-dot fm-dot-shop"></i><span>Lojas e serviços</span></div>
+        <div class="fm-leg-item"><i class="fm-dot fm-dot-mission"></i><span>Missões e destaque</span></div>
+        <div class="fm-leg-item"><i class="fm-dot fm-dot-house"></i><span>Casa e refúgio</span></div>
+        <div class="fm-leg-item"><i class="fm-dot fm-dot-activity"></i><span>Corridas e atividades</span></div>
+        <div class="fm-leg-item"><i class="fm-dot fm-dot-gang"></i><span>Territórios de gangue</span></div>
+      </div>
+      <div class="fm-hint"><span><kbd>M</kbd><kbd>Esc</kbd> Fechar mapa</span></div>
+    </aside>
     <div class="fm-stage"><canvas id="fullmap-canvas" width="1000" height="556"></canvas></div>
-    <div class="fm-hint">Aperte <b>M</b> ou <b>ESC</b> para fechar</div>
   </div>
 </div>
 
 <div id="title">
-  <!-- the town at the foot of the serra: far blue-grey ridges, green hills with coffee rows,
-       a row of tiled houses and the Igreja Matriz's tower -->
-  <svg id="title-scene" viewBox="0 0 1600 600" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-    <path d="M0 250 C140 190 260 170 380 205 C500 240 600 150 760 140 C900 132 1010 205 1150 190 C1290 175 1420 120 1600 160 L1600 600 L0 600Z" fill="#8fa6b8"/>
-    <path d="M0 330 C170 270 300 300 430 280 C600 252 700 300 860 285 C1030 268 1130 225 1300 250 C1430 270 1520 250 1600 262 L1600 600 L0 600Z" fill="#6f8a6a"/>
-    <g fill="none" stroke="#5c7552" stroke-width="5" opacity=".55">
-      <path d="M180 330 C300 312 420 318 520 306"/><path d="M200 352 C320 334 440 340 560 328"/><path d="M230 374 C340 358 460 362 590 350"/>
-      <path d="M1080 300 C1180 286 1280 290 1380 282"/><path d="M1060 322 C1170 308 1280 312 1400 304"/>
-    </g>
-    <path d="M0 420 C200 380 380 400 560 392 C760 384 900 410 1100 396 C1300 382 1460 400 1600 392 L1600 600 L0 600Z" fill="#4f6b45"/>
-    <!-- the Matriz: nave, gable and the tall tower with its cross -->
-    <g transform="translate(470,0)">
-    <g fill="#2c2620">
-      <rect x="742" y="250" width="44" height="190"/><polygon points="742,250 764,224 786,250"/>
-      <rect x="761" y="204" width="6" height="22"/><rect x="755" y="211" width="18" height="5"/>
-      <rect x="786" y="330" width="120" height="110"/><polygon points="786,330 846,296 906,330"/>
-    </g>
-    <g fill="#e6dcc8"><rect x="756" y="270" width="16" height="30" rx="8"/><rect x="756" y="320" width="16" height="30" rx="8"/></g>
-    </g>
-    <!-- a street of tiled houses -->
-    <g>
-      <rect x="0" y="470" width="1600" height="130" fill="#d9cfbb"/>
-      <g fill="#ece6d8"><rect x="40" y="430" width="150" height="70"/><rect x="230" y="440" width="120" height="60"/><rect x="390" y="425" width="170" height="75"/>
-        <rect x="600" y="438" width="130" height="62"/><rect x="930" y="432" width="160" height="68"/><rect x="1130" y="442" width="120" height="58"/>
-        <rect x="1290" y="428" width="170" height="72"/><rect x="1490" y="440" width="110" height="60"/></g>
-      <g fill="#8a4a35"><polygon points="30,432 115,400 200,432"/><polygon points="222,442 290,414 358,442"/><polygon points="380,427 475,392 570,427"/>
-        <polygon points="592,440 665,410 738,440"/><polygon points="920,434 1010,400 1100,434"/><polygon points="1122,444 1190,416 1258,444"/>
-        <polygon points="1280,430 1375,396 1470,430"/><polygon points="1482,442 1545,416 1608,442"/></g>
-      <g fill="#3b4a55"><rect x="70" y="452" width="26" height="22"/><rect x="140" y="452" width="26" height="22"/><rect x="420" y="448" width="30" height="24"/>
-        <rect x="500" y="448" width="30" height="24"/><rect x="960" y="452" width="28" height="22"/><rect x="1040" y="452" width="28" height="22"/>
-        <rect x="1320" y="450" width="30" height="24"/><rect x="1400" y="450" width="30" height="24"/></g>
-      <rect x="0" y="500" width="1600" height="100" fill="#6d6b67"/>
-      <rect x="0" y="496" width="1600" height="6" fill="#b9b2a4"/>
-    </g>
-  </svg>
-  <div id="logo"><span class="lg-name">DIVINO</span><span class="lg-city">CITY</span></div>
+  <div class="title-kicker">DIVINOLÂNDIA &nbsp; / &nbsp; SP</div>
+  <div id="logo"><span class="lg-name">DIVINO</span><span class="lg-city">City</span></div>
   <button id="play" class="is-loading" type="button">CARREGANDO…</button>
   <!-- loading progress (js/core/boot.ts drives it): download, the town build, the graphics -->
   <div id="loading" role="progressbar" aria-label="Carregando o jogo" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">

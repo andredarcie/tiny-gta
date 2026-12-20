@@ -1,5 +1,5 @@
 // In-game PAUSE MENU — a proper game menu (P / Esc on desktop, the II button on
-// touch). Top level: RESUME, INFO, SETTINGS, QUIT. INFO groups the read-only panels
+// touch). Top level: MAP, RESUME, INFO, SETTINGS, QUIT. INFO groups the read-only panels
 // (transactions, updates, the full MAP, and a MINI GAMES reference that
 // lists every mini-game's payouts/costs/timers straight from minigame-rewards.json).
 // SETTINGS holds graphics/audio plus the fullscreen toggle.
@@ -28,8 +28,8 @@ const escapeHtml=(s: unknown): string=>String(s).replace(/[&<>"']/g,
 
 const fmtMoney=(n: unknown): string=>'R$'+Math.abs(Math.floor(Number(n)||0)).toLocaleString('pt-BR');
 const fmtSigned=(n: unknown): string=>(Number(n)<0?'-':'+')+fmtMoney(n);
-const fmtTime=(t: unknown): string=>{try{return new Date(Number(t)).toLocaleString('pt-BR');}catch(e){return '';}};
-const fmtDate=(d: string): string=>{try{return new Date(d+'T00:00:00').toLocaleDateString('pt-BR',{year:'numeric',month:'short',day:'numeric'});}catch(e){return String(d);}};
+const fmtTime=(t: unknown): string=>{try{return new Date(Number(t)).toLocaleString('pt-BR');}catch{return '';}};
+const fmtDate=(d: string): string=>{try{return new Date(d+'T00:00:00').toLocaleDateString('pt-BR',{year:'numeric',month:'short',day:'numeric'});}catch{return String(d);}};
 
 // ---- updates / changelog (driven by data/updates.json, newest-first) ----
 // The newest entry's id is what we remember as "seen": when it differs from the
@@ -39,10 +39,10 @@ const UPDATES_LIST=UPDATES as Update[];
 const latestUpdateId=(): string=>(UPDATES_LIST&&UPDATES_LIST[0]&&UPDATES_LIST[0].id)||'';
 function hasUnseenUpdates(): boolean {
   if(!latestUpdateId())return false;
-  try{return localStorage.getItem(UPDATES_SEEN_KEY)!==latestUpdateId();}catch(e){return false;}
+  try{return localStorage.getItem(UPDATES_SEEN_KEY)!==latestUpdateId();}catch{return false;}
 }
 function markUpdatesSeen(): void {
-  try{localStorage.setItem(UPDATES_SEEN_KEY,latestUpdateId());}catch(e){}
+  try{localStorage.setItem(UPDATES_SEEN_KEY,latestUpdateId());}catch{/* ignore storage errors */}
 }
 
 // Friendly names for the ledger `why` source strings (see economy.js callsites).
@@ -64,7 +64,14 @@ const WHY_LABELS: Record<string, string>={
 const whyLabel=(w: string): string=>WHY_LABELS[w]||(w?String(w).replace(/[-_]/g,' '):'—');
 
 const bodyEl=(): HTMLElement=>$('pause-body')!;
-const setTitle=(t: string): void=>{const e=$('pause-title');if(e)e.textContent=t;};
+function setTitle(label:string):void{
+  $('pauseov')!.dataset.view=view;
+  $('pause-title')!.textContent=label;
+  $('pause-escape')!.textContent=view==='main'?'Continuar':'Voltar';
+  bodyEl().scrollTop=0;
+  // Each panel replaces the previous one's controls within the same event tick.
+  queueMicrotask(()=>bodyEl().querySelector<HTMLElement>('button:enabled,input:enabled')?.focus({preventScroll:true}));
+}
 
 // View hierarchy. INFO and SETTINGS hang off the main menu; the read-only panels
 // (transactions / updates / minigames / npcs) hang off INFO. MAP is NOT a
@@ -76,7 +83,11 @@ const PARENT: Record<string, string>={
   info:'main', settings:'main',
   transactions:'info', updates:'info', minigames:'info', npcs:'info',
 };
-function goBack(): void { openView(PARENT[view]||'main'); }
+function goBack():void {
+  const previous=view;
+  openView(PARENT[view]||'main');
+  queueMicrotask(()=>bodyEl().querySelector<HTMLElement>('[data-act="'+previous+'"]')?.focus());
+}
 function openView(v: string): void {
   switch(v){
     case'info': goInfo(); break;
@@ -90,7 +101,24 @@ function openView(v: string): void {
 }
 
 // ---- shared chrome ---------------------------------------------------------
-const backBtn=(): string=>`<button class="pause-btn pause-back" data-act="back">&#8592; VOLTAR</button>`;
+const symbols={
+  resume:'M7 4l12 8-12 8Z',
+  map:'M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2ZM9 3v16M15 5v16',
+  info:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM12 11v5M12 7.5v.3',
+  settings:'M4 6h9m4 0h3M4 12h3m4 0h9M4 18h9m4 0h3M17 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM11 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM17 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0Z',
+  quit:'M10 4H4v16h6M10 12h11m-5-5 5 5-5 5',
+  transactions:'M20 7H5a2 2 0 0 1 0-4h12v4M3 5v13a2 2 0 0 0 2 2h15ZM21 11h-5v5h5Z',
+  updates:'M5 4h14v16H5ZM9 8h6m-6 4h6m-6 4h3',
+  minigames:'M7 6h10q3 0 4 6l1 5q-1 5-6-1H8q-5 6-6 1l1-5q1-6 4-6ZM6 11h4M8 9v4m7-1h.1m2-2h.1',
+  npcs:'M14 8a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0ZM3 20a7.5 6 0 0 1 15 0M17 5a3 3 0 0 1 0 6m2 3q3 1 3 5',
+  back:'M4 12h16M11 5l-7 7 7 7',
+};
+function menuButton(action:keyof typeof symbols,label:string,badge=false):string{
+  return `<button class="pause-btn${action==='back'?' pause-back':''}" data-act="${action}">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="${symbols[action]}"/></svg>
+    ${label}${badge?'<span class="pause-badge">Novo</span>':''}</button>`;
+}
+const backBtn=():string=>menuButton('back','Voltar');
 function pager(page: number,pages: number,note: string): string {
   if(pages<=1)return note?`<div class="pause-bar"><span class="pause-note">${note}</span></div>`:'';
   return `<div class="pause-bar">`+
@@ -100,32 +128,25 @@ function pager(page: number,pages: number,note: string): string {
     `</div>`;
 }
 
-// ---- main menu -------------------------------------------------------------
-function goMain(): void {
+function goMain():void{
   view='main';
-  setTitle('PAUSADO');
-  bodyEl().innerHTML=
-    `<div class="pause-menu">`+
-      `<button class="pause-btn pause-btn-go" data-act="resume">CONTINUAR</button>`+
-      `<button class="pause-btn" data-act="info">INFO${hasUnseenUpdates()?'<span class="pause-badge">NOVO</span>':''}</button>`+
-      `<button class="pause-btn" data-act="settings">CONFIGURAÇÕES</button>`+
-      `<button class="pause-btn pause-btn-danger" data-act="quit">SAIR PARA O MENU</button>`+
-    `</div>`;
+  setTitle('Divino City');
+  bodyEl().innerHTML='<div class="pause-menu">'+
+    menuButton('map','Mapa')+
+    menuButton('resume','Continuar')+
+    menuButton('info','Informações',hasUnseenUpdates())+
+    menuButton('settings','Configurações')+
+    menuButton('quit','Sair para o menu')+'</div>';
 }
-
-// ---- INFO submenu — the read-only panels (wallet / changelog / map / minigames / npcs)
-function goInfo(): void {
+function goInfo():void{
   view='info';
-  setTitle('INFO');
-  bodyEl().innerHTML=
-    `<div class="pause-menu">`+
-      `<button class="pause-btn" data-act="transactions">EXTRATO</button>`+
-      `<button class="pause-btn" data-act="updates">NOVIDADES${hasUnseenUpdates()?'<span class="pause-badge">NOVO</span>':''}</button>`+
-      `<button class="pause-btn" data-act="map">MAPA</button>`+
-      `<button class="pause-btn" data-act="minigames">MINIGAMES</button>`+
-      `<button class="pause-btn" data-act="npcs">MORADORES</button>`+
-    `</div>`+
-    backBtn();
+  setTitle('Informações');
+  bodyEl().innerHTML='<div class="pause-menu">'+
+    menuButton('transactions','Extrato')+
+    menuButton('updates','Novidades',hasUnseenUpdates())+
+    menuButton('map','Mapa')+
+    menuButton('minigames','Minigames')+
+    menuButton('npcs','Moradores')+'</div>'+backBtn();
 }
 
 // ---- NPCs (full roster of the town's population, paginated + filterable) ----
@@ -138,7 +159,7 @@ let npcList: NpcRosterEntry[]=[],npcPage=0;
 let npcFilterArea='Todos',npcFilterState='Todos',npcFiltersOpen=false;
 function openNpcs(): void {
   view='npcs';
-  setTitle('MORADORES');
+  setTitle('Moradores');
   npcList=getNpcRoster();
   npcFilterArea='Todos';npcFilterState='Todos';npcFiltersOpen=false; // start collapsed: the chip rows are tall
   npcPage=0;
@@ -211,7 +232,7 @@ let txList: { amt: number; why: string; t: number }[]=[],txPage=0;
 
 function openTransactions(): void {
   view='transactions';
-  setTitle('EXTRATO');
+  setTitle('Extrato');
   txList=economy.history();
   txPage=0;
   renderTransactionsPage();
@@ -236,14 +257,14 @@ function renderTransactionsPage(): void {
       `<div class="pw-cell"><span>GASTO</span><b class="pause-neg">${fmtMoney(s.spent)}</b></div>`+
     `</div>`+
     `<div class="pause-scroll">${table}</div>`+
-    pager(txPage,pages,'recent activity')+
+    pager(txPage,pages,'movimentação recente')+
     backBtn();
 }
 
 // ---- updates (player-facing changelog, newest-first) -----------------------
 function openUpdates(): void {
   view='updates';
-  setTitle('NOVIDADES');
+  setTitle('Novidades');
   markUpdatesSeen(); // viewing the panel clears the NEW badge
   renderUpdates();
 }
@@ -298,7 +319,7 @@ function fmtMgVal(v: unknown): string {
 }
 function openMiniGames(): void {
   view='minigames';
-  setTitle('MINIGAMES');
+  setTitle('Minigames');
   renderMiniGames();
 }
 function renderMiniGames(): void {
@@ -346,7 +367,7 @@ function settingRow(it: SettingItem): string {
   if(it.type==='toggle')
     return `<div class="pause-row"><span>${it.label}</span>`+
       `<button class="pause-switch${v?' on':''}" data-set="${it.key}" data-type="toggle" `+
-      `role="switch" aria-checked="${!!v}"><span class="ps-knob"></span></button></div>`;
+      `role="switch" aria-label="${it.label}" aria-checked="${!!v}"><span class="ps-knob"></span></button></div>`;
   return `<div class="pause-row"><span>${it.label}</span>`+
     `<span class="pause-range-wrap">`+
       `<input class="pause-range" type="range" min="${it.min}" max="${it.max}" step="${it.step}" `+
@@ -356,7 +377,7 @@ function settingRow(it: SettingItem): string {
 }
 function openSettings(): void {
   view='settings';
-  setTitle('CONFIGURAÇÕES');
+  setTitle('Configurações');
   renderSettings();
 }
 function renderSettings(): void {
@@ -435,15 +456,41 @@ function onBodyInput(e: Event): void {
   if(out){const it=findItem(key);out.textContent=val+(it&&it.suffix||'');}
 }
 
+// Keyboard and pointer share the same focused item so two entries are never highlighted at once.
+export function navigatePauseMenu(e:KeyboardEvent):void{
+  const controls=[...bodyEl().querySelectorAll<HTMLElement>('button:enabled,input:enabled')];
+  const current=controls.indexOf(document.activeElement as HTMLElement);
+  if(!controls.length)return;
+  if(e.code==='Enter'||e.code==='Space'){
+    e.preventDefault();
+    if(!e.repeat)controls[current]?.click();
+    return;
+  }
+  const delta=e.code==='ArrowUp'||(e.code==='Tab'&&e.shiftKey)?-1:
+    e.code==='ArrowDown'||e.code==='Tab'?1:0;
+  if(!delta)return; // Left/Right arrows continue adjusting range sliders.
+  e.preventDefault();
+  const next=controls[current<0?0:(current+delta+controls.length)%controls.length];
+  next.focus({preventScroll:true});
+  next.scrollIntoView({block:'nearest'});
+}
+
 // ---- public API ------------------------------------------------------------
 export function setupPauseMenu(): void {
   const body=bodyEl();
   if(!body)return;
+  body.addEventListener('pointermove',e=>{
+    if(e.pointerType==='mouse'&&(e.movementX||e.movementY))
+      (e.target as Element).closest<HTMLElement>('.pause-btn')?.focus({preventScroll:true});
+  });
   body.addEventListener('click',onBodyClick);
   body.addEventListener('input',onBodyInput);
 }
 export function openPauseMenu(): void {
   document.exitPointerLock?.(); // desktop: free the cursor so the menu is clickable
+  $('pause-location')!.textContent=$('location')?.textContent||'Divinolândia';
+  $('pause-clock')!.textContent=$('clock')!.textContent;
+  $('pause-cash')!.textContent=$('money')!.textContent;
   goMain();
   const ov=$('pauseov');if(ov)ov.style.display='flex';
   document.body.classList.add('paused');

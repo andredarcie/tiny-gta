@@ -1,3 +1,4 @@
+import {pavement} from './superficies.ts';
 import * as THREE from 'three';
 import {matte} from '../matte.ts';
 import {DIVINO} from '@/core/palette.ts';
@@ -16,7 +17,7 @@ const C=(hex:string|number):THREE.Color=>new THREE.Color(hex);
 const PAST=C(DIVINO.pasture),DRY=C(DIVINO.pastureDry),WOOD=C(DIVINO.forest),SOIL=C(DIVINO.soil),ROCK=C(DIVINO.rock);
 // (the detail texture averages ~0.85: the near terrain's vertex colours are lifted to match)
 const DETAIL_GAIN=1/.85;
-export const terrainMat=matte({vertexColors:true,map:soloTexture()});
+export const terrainMat=pavement({vertexColors:true,map:soloTexture()});
 export const farTerrainMat=matte({vertexColors:true});
 
 // Smooth-ish value noise (cheap trig) for the land-cover patches.

@@ -61,3 +61,7 @@ export default {
   exported as thin wrappers for gameplay code, but `build()` is the standard.
 - Placement/batched helpers (`add*` + `finalize*`, used by `world.js` for the
   draw-call merge) live alongside `build()`; keep that optimized path intact.
+
+## People
+
+`characters/pedestrian.ts` builds every person from the baked body (`npm run bake:characters`); `characters/human-rig.ts` holds the skeleton, its anatomical limits, collisions and the face. Hats, hair and props ride on `userData.limbs.head` (bone-local: the bone sits at the neck, y 1.51; the crown at about y .27; the face at z .15).

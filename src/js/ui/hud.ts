@@ -1,4 +1,5 @@
 import {state,input,refs} from '@/core/state.ts';
+import {RADAR_W,RADAR_H,radarView,type RadarView} from './radar.ts';
 import {getTod} from '@/world/daynight.ts';
 import {paintWeaponGlyph} from '@/combat/weapon-icon.ts';
 import {MiniGame} from '@/activities/minigame.ts';
@@ -39,11 +40,14 @@ export const hudMoney=$('money')!,hudClock=$('clock')!,hudHealth=$('health-val')
 const weaponIconCtx=hudWeaponIcon&&hudWeaponIcon.getContext('2d');
 let weaponIconKey='';
 
-let shownMoney=250,msgT=0;
+const hudVitals=$('vitals')!,hudStatus=$('vchud')!,healthMeter=$('health')!;
+const cashFormat=new Intl.NumberFormat('pt-BR');
+let shownMoney=250,msgT=0,moneyT=0;
+let driving:boolean|null=null;
 // Cache dos últimos valores escritos no DOM do HUD: setar textContent/innerHTML
 // troca nós de texto e invalida layout mesmo quando o valor não mudou. Só
 // escrevemos quando muda de fato (a maioria dos frames não muda nada).
-let _money='',_clock='',_health=-1,_wanted=-1,_wname='',_prompt='',_promptShown: boolean | null=null;
+let _money=-1,_clock='',_health=-1,_wanted=-1,_wname='',_prompt='',_promptShown: boolean | null=null;
 let _breath=-1,_breathShown: boolean | null=null;
 let _searching=false; // last 'police searching' (blinking-stars) state pushed to the DOM
 // Letreiro de localização (estilo open-world): anuncia o nome do bairro/região ao
@@ -67,7 +71,7 @@ export function tickFps(): void {
 }
 
 export function message(t: string,col?: string): void {
-  hudMsg.textContent=t;hudMsg.style.color=col||'var(--cream)';
+  hudMsg.textContent=t;hudMsg.style.setProperty('--notice',col||'var(--cream)');
   hudMsg.style.opacity='1';msgT=2.6;
 }
 refs.message=message; // exposto p/ módulos que não podem importar hud sem ciclo (ex.: minigame.js)
@@ -180,36 +184,100 @@ function computeInteractAction(): InteractAction {
   return{label:'...',prompt:'',enabled:false};
 }
 
-// open-world-style radar: circular, fixed north-up, player arrow rotating at
-// the center, square blips clamped to the rim
 const mmCanvas=$('minimap') as HTMLCanvasElement;
 export const mm=mmCanvas.getContext('2d')!;
-const MM_C=85,MM_R=80,MM_RANGE=160;  // center px, radius px, radar reach in meters (the town is big)
-const MM_POI_REVEAL=150;             // POIs fixos só aparecem dentro de N metros (declutter)
-const LAND_COL='#4d6a30';            // countryside green behind the town atlas
-// world offset → radar screen offset (north-up), clamped to the rim
-function mmBlip(wx: number,wz: number,pp: {x: number; z: number},scale: number): Pt {
-  let px=(wx-pp.x)*scale,py=(wz-pp.z)*scale;
-  const d=Math.hypot(px,py),max=MM_R-8;
-  if(d>max){px*=max/d;py*=max/d;}
-  return[MM_C+px,MM_C+py];
+const MM_POI_REVEAL=150;
+const LAND_COL='#15192a';
+
+// GTA VI map pin taxonomy:
+//   - venue/shop pins: warm blush-cream shield pin (#efd9d6) with dark charcoal glyph
+//   - safehouse pin: vibrant mint-teal (#3ce0b5) badge with dark glyph
+//   - story / priority pins: hot pink teardrop pin (#f0528e) with dark glyph (+ 4-arc mint reticle when big)
+//   - side activities / jobs: dark dusk pin (#1b192d) with colored border & bright glyph
+//   - police units: compact dark tactical badge with crisp police-blue rim
+const VENUE_ICONS=new Set(['gun','gym','hospital','prison','club','wrench','bomb','crusher','store','shirt']);
+const STORY_ICONS=new Set(['phone','shovel','diamond','letter','skull']);
+
+interface PinTheme {
+  shape: 'shield' | 'drop' | 'circle';
+  fill: string;
+  stroke: string;
+  glyph: string;
+  accent?: string;
 }
-function mmSquare(ctx: CanvasRenderingContext2D,px: number,py: number,size: number,col: string): void {
-  ctx.fillStyle=col;ctx.strokeStyle='rgba(0,0,0,.75)';ctx.lineWidth=1.5;
-  ctx.fillRect(px-size/2,py-size/2,size,size);
-  ctx.strokeRect(px-size/2,py-size/2,size,size);
+function pinTheme(b: HudBlip): PinTheme {
+  const ic=b.icon||'';
+  if(ic==='house')return {shape:'shield',fill:'#3ce0b5',stroke:'#141222',glyph:'#141222'};
+  if(b.big||STORY_ICONS.has(ic))return {shape:'drop',fill:'#f0528e',stroke:'#141222',glyph:'#141222'};
+  if(ic==='cop')return {shape:'circle',fill:'#161b30',stroke:'#549bff',glyph:'#7eb6ff'};
+  if(!ic||VENUE_ICONS.has(ic))return {shape:'shield',fill:'#efd9d6',stroke:'#151422',glyph:'#171524'};
+  // Side activities & active job markers: GTA VI inverted dark pin with bright accent icon.
+  let accent='#ff6aa2';
+  if(ic==='taxi'||ic==='package')accent='#f7c85c';
+  else if(ic==='person')accent='#4be6c4';
+  else if(ic==='cross')accent='#58b4ff';
+  else if(ic==='target'||ic==='fire')accent='#ff546b';
+  else if(ic==='flag')accent=b.color==='#1ec8ff'?'#4be6c4':b.color==='#5eff8a'?'#4be6c4':'#ff689f';
+  return {shape:'drop',fill:'#1a182b',stroke:accent,glyph:accent,accent};
 }
+
+function drawPinBody(ctx: CanvasRenderingContext2D,shape: PinTheme['shape']): void {
+  ctx.beginPath();
+  if(shape==='shield'){
+    // Rounded-square GTA VI shop/venue pin with a small centered pointer tip at the bottom.
+    const w=8.2,top=-9.2,bot=6.2,r=2.8;
+    ctx.moveTo(-w+r,top);
+    ctx.lineTo(w-r,top);
+    ctx.quadraticCurveTo(w,top,w,top+r);
+    ctx.lineTo(w,bot-r);
+    ctx.quadraticCurveTo(w,bot,w-r,bot);
+    ctx.lineTo(2.7,bot);
+    ctx.lineTo(0,bot+3.6);
+    ctx.lineTo(-2.7,bot);
+    ctx.lineTo(-w+r,bot);
+    ctx.quadraticCurveTo(-w,bot,-w,bot-r);
+    ctx.lineTo(-w,top+r);
+    ctx.quadraticCurveTo(-w,top,-w+r,top);
+    ctx.closePath();
+  }else if(shape==='drop'){
+    // Circular-top teardrop pin (matches GTA VI's pink $ mission pin & dark side-activity pins).
+    ctx.arc(0,-2,8.4,Math.PI*.72,Math.PI*2.28);
+    ctx.lineTo(0,10.2);
+    ctx.closePath();
+  }else{
+    ctx.arc(0,0,7.2,0,Math.PI*2);
+  }
+}
+
 function mmCircleIcon(ctx: CanvasRenderingContext2D,px: number,py: number,b: HudBlip,scale=1): void {
-  const r=8.6;
+  const onRadar=ctx===mm;
+  if(onRadar)scale*=.74;
+  const theme=pinTheme(b);
+  const cyOff=theme.shape==='circle'?0:-2;
   ctx.save();
-  ctx.translate(px,py);
+  // Anchor pointer pins slightly upward so the bottom tip sits on the exact world point.
+  ctx.translate(px,py-(theme.shape==='circle'?0:5*scale));
   if(scale!==1)ctx.scale(scale,scale);
-  ctx.fillStyle='rgba(5,3,8,.9)';
-  ctx.beginPath();ctx.arc(0,0,r+2,0,Math.PI*2);ctx.fill();
-  ctx.fillStyle=b.color||'#f5c518';
-  ctx.strokeStyle='rgba(255,255,255,.78)';ctx.lineWidth=1.15;
-  ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fill();ctx.stroke();
-  ctx.fillStyle='#120916';ctx.strokeStyle='#120916';ctx.lineCap='round';ctx.lineJoin='round';
+
+  // Subtle dark drop shadow beneath every pin for crisp 3D lift over roads and buildings.
+  ctx.save();
+  ctx.shadowColor='rgba(7,8,18,.68)';
+  ctx.shadowBlur=onRadar?4:6;
+  ctx.shadowOffsetY=1.6;
+  drawPinBody(ctx,theme.shape);
+  ctx.fillStyle=theme.fill;
+  ctx.fill();
+  ctx.restore();
+
+  drawPinBody(ctx,theme.shape);
+  ctx.strokeStyle=theme.stroke;
+  ctx.lineWidth=theme.shape==='circle'||theme.accent?1.45:1.15;
+  ctx.stroke();
+
+  ctx.translate(0,cyOff);
+  ctx.scale(.84,.84);
+  ctx.fillStyle=theme.glyph;ctx.strokeStyle=theme.glyph;ctx.lineCap='round';ctx.lineJoin='round';
+  const cutoutCol=theme.fill;
   switch(b.icon){
     case'gun':
       ctx.beginPath();
@@ -219,7 +287,7 @@ function mmCircleIcon(ctx: CanvasRenderingContext2D,px: number,py: number,b: Hud
       ctx.fillRect(3.9,-4.0,3.0,1.25);
       ctx.beginPath();ctx.moveTo(-.7,.6);ctx.lineTo(2.4,.6);ctx.lineTo(1.1,5.7);
       ctx.lineTo(-2.2,5.7);ctx.closePath();ctx.fill();
-      ctx.strokeStyle='#120916';ctx.lineWidth=1.25;
+      ctx.strokeStyle=theme.glyph;ctx.lineWidth=1.25;
       ctx.beginPath();ctx.arc(-1.8,2.0,1.8,-.6,1.55);ctx.stroke();
       break;
     case'gym':
@@ -244,7 +312,7 @@ function mmCircleIcon(ctx: CanvasRenderingContext2D,px: number,py: number,b: Hud
       ctx.beginPath();ctx.moveTo(-6,.2);ctx.lineTo(0,-5.3);ctx.lineTo(6,.2);
       ctx.lineTo(4.7,.2);ctx.lineTo(4.7,5);ctx.lineTo(-4.7,5);ctx.lineTo(-4.7,.2);
       ctx.closePath();ctx.fill();
-      ctx.fillStyle=b.color||'#f5c518';ctx.fillRect(-1.2,1.5,2.4,3.5);
+      ctx.fillStyle=cutoutCol;ctx.fillRect(-1.2,1.5,2.4,3.5);
       break;
     case'wrench':
       ctx.lineWidth=2.4;ctx.lineCap='round';
@@ -264,7 +332,7 @@ function mmCircleIcon(ctx: CanvasRenderingContext2D,px: number,py: number,b: Hud
       break;
     case'package': // entrega: caixa com fita
       ctx.fillRect(-5.2,-4.6,10.4,9.2);
-      ctx.fillStyle=b.color||'#f5c518';
+      ctx.fillStyle=cutoutCol;
       ctx.fillRect(-1.1,-4.6,2.2,9.2);
       ctx.fillRect(-5.2,-1.1,10.4,2.2);
       break;
@@ -290,7 +358,7 @@ function mmCircleIcon(ctx: CanvasRenderingContext2D,px: number,py: number,b: Hud
     case'flag': // bandeira quadriculada (checkpoint de corrida)
       ctx.fillRect(-4.7,-6,1.4,12);                 // mastro
       ctx.fillRect(-3.3,-6,7.8,5.61);               // pano
-      ctx.fillStyle=b.color||'#f5c518';             // xadrez na cor do círculo
+      ctx.fillStyle=cutoutCol;             // checkered cutout matching the pin fill
       ctx.fillRect(-3.3,-6,1.95,1.87);ctx.fillRect(.6,-6,1.95,1.87);
       ctx.fillRect(-1.35,-4.13,1.95,1.87);ctx.fillRect(2.55,-4.13,1.95,1.87);
       ctx.fillRect(-3.3,-2.26,1.95,1.87);ctx.fillRect(.6,-2.26,1.95,1.87);
@@ -323,10 +391,10 @@ function mmCircleIcon(ctx: CanvasRenderingContext2D,px: number,py: number,b: Hud
       ctx.fillRect(-6,0,12,3.4);                                   // chassi
       ctx.beginPath();ctx.moveTo(-3.4,0);ctx.lineTo(-2,-3.4);
       ctx.lineTo(2.4,-3.4);ctx.lineTo(3.8,0);ctx.closePath();ctx.fill(); // cabine
-      ctx.fillStyle=b.color||'#f5c518';
+      ctx.fillStyle=cutoutCol;
       ctx.beginPath();ctx.arc(-3.4,3.6,1.7,0,Math.PI*2);ctx.fill();
-      ctx.beginPath();ctx.arc(3.4,3.6,1.7,0,Math.PI*2);ctx.fill();  // rodas
-      ctx.fillStyle='#120916';
+      ctx.beginPath();ctx.arc(3.4,3.6,1.7,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle=theme.glyph;
       ctx.beginPath();ctx.arc(-3.4,3.6,.8,0,Math.PI*2);ctx.fill();
       ctx.beginPath();ctx.arc(3.4,3.6,.8,0,Math.PI*2);ctx.fill();
       break;
@@ -334,9 +402,9 @@ function mmCircleIcon(ctx: CanvasRenderingContext2D,px: number,py: number,b: Hud
       ctx.beginPath();ctx.arc(0,-1.4,5.2,Math.PI,0);
       ctx.lineTo(3.6,3.2);ctx.lineTo(2,3.2);ctx.lineTo(2,5);
       ctx.lineTo(-2,5);ctx.lineTo(-2,3.2);ctx.lineTo(-3.6,3.2);ctx.closePath();ctx.fill();
-      ctx.fillStyle=b.color||'#ff2e88';
+      ctx.fillStyle=cutoutCol;
       ctx.beginPath();ctx.arc(-2.1,-1.2,1.5,0,Math.PI*2);ctx.fill();
-      ctx.beginPath();ctx.arc(2.1,-1.2,1.5,0,Math.PI*2);ctx.fill();  // olhos
+      ctx.beginPath();ctx.arc(2.1,-1.2,1.5,0,Math.PI*2);ctx.fill();
       ctx.beginPath();ctx.moveTo(0,.4);ctx.lineTo(.9,2.2);ctx.lineTo(-.9,2.2);ctx.closePath();ctx.fill();
       break;
     case'fire': // chama (bombeiro)
@@ -366,24 +434,32 @@ function mmCircleIcon(ctx: CanvasRenderingContext2D,px: number,py: number,b: Hud
       ctx.beginPath();ctx.arc(1.7,-1.2,1.7,Math.PI,2*Math.PI);ctx.stroke();
       break;
     default:
-      ctx.lineWidth=1.8;ctx.strokeRect(-3.6,-5,7.2,10);
-      ctx.beginPath();ctx.arc(1.7,.2,.65,0,Math.PI*2);ctx.fill();
+      // GTA VI clothing / venue hanger-or-shirt silhouette for general shop markers.
+      ctx.beginPath();
+      ctx.moveTo(-2.8,-5.2);ctx.lineTo(2.8,-5.2);ctx.lineTo(6.4,-2.4);ctx.lineTo(4.7,.2);
+      ctx.lineTo(3.2,-.9);ctx.lineTo(3.2,5.4);ctx.lineTo(-3.2,5.4);ctx.lineTo(-3.2,-.9);
+      ctx.lineTo(-4.7,.2);ctx.lineTo(-6.4,-2.4);ctx.closePath();ctx.fill();
   }
   ctx.restore();
 }
-// Pulsing halo behind the story objective's icon (radar + map): two expanding rings in
-// the objective's colour, so it stands out as the one thing that matters most.
-function storyHalo(ctx: CanvasRenderingContext2D,px: number,py: number,color: string,scale: number): void {
+// GTA VI signature 4-arc segmented mint-teal targeting ring around active story/priority pins.
+function storyHalo(ctx: CanvasRenderingContext2D,px: number,py: number,_color: string,scale: number): void {
   const t=performance.now()/1000;
+  const r=(12.8+Math.sin(t*3.2)*.9)*scale;
   ctx.save();
-  ctx.strokeStyle=color;
-  for(let i=0;i<2;i++){
-    const k=(t*.8+i*.5)%1;
-    ctx.globalAlpha=(1-k)*.85;ctx.lineWidth=2.4*scale;
-    ctx.beginPath();ctx.arc(px,py,(11+k*11)*scale,0,Math.PI*2);ctx.stroke();
+  ctx.translate(px,py-7*scale);
+  ctx.rotate(t*.25);
+  ctx.strokeStyle='#4be6c4';
+  ctx.lineWidth=2.1*scale;
+  ctx.lineCap='round';
+  ctx.shadowColor='rgba(75,230,196,.65)';
+  ctx.shadowBlur=6*scale;
+  for(let i=0;i<4;i++){
+    const a=i*Math.PI/2+.22;
+    ctx.beginPath();
+    ctx.arc(0,0,r,a,a+Math.PI/2-.44);
+    ctx.stroke();
   }
-  ctx.globalAlpha=.35;ctx.fillStyle=color;
-  ctx.beginPath();ctx.arc(px,py,13.5*scale,0,Math.PI*2);ctx.fill();
   ctx.restore();
 }
 function drawHudWeaponIcon(wh: WeaponHud): void {
@@ -392,7 +468,7 @@ function drawHudWeaponIcon(wh: WeaponHud): void {
   if(weaponIconKey===key)return;
   weaponIconKey=key;
   const c=weaponIconCtx;
-  c.setTransform(1,0,0,1,0,0);
+  c.setTransform(2,0,0,2,0,0);
   c.clearRect(0,0,64,64);
   c.save();c.translate(32,32);
   paintWeaponGlyph(c,wh.id as string); // mesmo glifo usado pela roda de seleção (weapon-icon.js)
@@ -410,146 +486,194 @@ export function drawMinimap(): void {
   const cur=refs.getCur?.();
   // a seta segue para onde o jogador/veículo está virado, não a câmera
   const h=refs.getPlayerHeading?.()??cur?.heading??0;
-  const th=h-Math.PI,scale=MM_R/MM_RANGE;
-  // durante a corrida o radar mostra SÓ a corrida: nenhum outro objetivo/minigame
-  const rOn=(refs.getRaceState?.()?.phase||'idle')!=='idle';     // corrida de rua em curso
-  const bOn=(refs.getBoatRaceState?.()?.phase||'idle')!=='idle'; // corrida de lanchas em curso
+  const view=radarView(pp,h,state.mode==='car');
+  const {cx,cy,angle,reach,project,north,avoidNorth}=view;
+  const pinPt=(x:number,z:number):[number,number]=>avoidNorth(project(x,z));
+  const rOn=(refs.getRaceState?.()?.phase||'idle')!=='idle';
+  const bOn=(refs.getBoatRaceState?.()?.phase||'idle')!=='idle';
   const raceOn=rOn||bOn;
-  // sessão de mini game (não-corrida) em curso: o radar fica só com os alvos dela —
-  // sem POIs, entregas, história ou outros mini games (mapa "limpo"). Ver
-  // state.activeMiniGame / js/activities/minigame.ts.
   const mgActive=!!state.activeMiniGame&&!raceOn;
 
-  mm.clearRect(0,0,170,170);
-  mm.save();
-  mm.beginPath();mm.arc(MM_C,MM_C,MM_R,0,Math.PI*2);mm.clip();
-  mm.fillStyle=LAND_COL;mm.fillRect(0,0,170,170);            // countryside behind the atlas
+  mm.setTransform(mm.canvas.width/RADAR_W,0,0,mm.canvas.height/RADAR_H,0,0);
+  mm.fillStyle=LAND_COL;mm.fillRect(0,0,RADAR_W,RADAR_H);
 
-  mm.save();
-  mm.translate(MM_C,MM_C);mm.scale(scale,scale);
-  mm.translate(-pp.x,-pp.z);
-  // Só a porção visível de cada atlas (e nada quando está fora do alcance): corta
-  // a reamostragem do redraw. VIS = meia-aresta do quadrado que cobre o círculo
-  // do radar (raio MM_R/scale = MM_RANGE), com folga pra arredondamento.
-  const VIS=MM_RANGE+4;
-  // the town's atlas (streets, river, plazas, houses — drawn once by world/divinolandia/build.ts)
-  (refs.divinoMinimap as ((c:CanvasRenderingContext2D,p:{x:number;z:number},v:number)=>void)|undefined)?.(mm,pp,VIS);
-  // territórios das gangues (círculos coloridos que encolhem conforme você mata)
-  const gangsArr=refs.gangs;
-  if(!raceOn&&!mgActive&&gangsArr)for(const g of gangsArr){
-    if(g.defeated)continue; // gangue eliminada: sem território no radar
-    mm.fillStyle=g.cssA;
-    mm.beginPath();mm.arc(g.x,g.z,g.r,0,Math.PI*2);mm.fill();
-    mm.strokeStyle=g.css;mm.lineWidth=2/scale;mm.stroke();
-  }
-  // Police vision cones (Metal Gear Solid-style): a translucent wedge in front of every
-  // cruiser and foot officer marking exactly where it can see. It glows RED the instant
-  // that unit has eyes on you (the same cone+line-of-sight test that holds your stars
-  // solid) and sits a calm amber while it is only scanning. Drawn in world space, UNDER
-  // the badge icons, so it scales with the radar and gets clipped to the dial.
-  if(!raceOn&&!mgActive){
-    const drawCone=(cx:number,cz:number,facing:number,range:number,half:number,hot:boolean):void=>{
-      if(Math.hypot(cx-pp.x,cz-pp.z)>MM_RANGE+range)return;      // wedge can't reach the radar
-      const a=Math.atan2(Math.cos(facing),Math.sin(facing));     // world (sin,cos) → canvas angle
-      mm.beginPath();mm.moveTo(cx,cz);mm.arc(cx,cz,range,a-half,a+half);mm.closePath();
-      mm.fillStyle=hot?'rgba(255,60,60,.32)':'rgba(255,206,64,.13)';mm.fill();
-      mm.strokeStyle=hot?'rgba(255,92,92,.7)':'rgba(255,206,64,.32)';
-      mm.lineWidth=1.4/scale;mm.stroke();
-    };
-    for(const c of refs.cops||[])
-      drawCone(c.g.position.x,c.g.position.z,c.heading,COP_VIEW_RANGE,COP_VIEW_HALF,!!c.sees);
-    for(const o of refs.officers||[]){
-      if(o.dead||o.mode==='return')continue;
-      drawCone(o.g.position.x,o.g.position.z,o.g.rotation.y,OFF_VIEW_RANGE,OFF_VIEW_HALF,!!o.sees);
+  // Project a closed polygon onto the tilted 3D ground plane, clipping behind the near plane.
+  const nearV=RADAR_H*.76;
+  const drawGroundPoly=(worldPts:[number,number][],fill:string,stroke:string,lw:number):void=>{
+    const raw=worldPts.map(([wx,wz])=>view.toGround(wx,wz));
+    const clipped:[number,number][]=[];
+    for(let i=0;i<raw.length;i++){
+      const a=raw[i],b=raw[(i+1)%raw.length];
+      const aIn=a[1]<=nearV,bIn=b[1]<=nearV;
+      if(aIn)clipped.push(a);
+      if(aIn!==bIn){
+        const t=(nearV-a[1])/(b[1]-a[1]);
+        clipped.push([a[0]+(b[0]-a[0])*t,nearV]);
+      }
     }
-  }
-  mm.restore();
+    if(clipped.length<3)return;
+    mm.beginPath();
+    for(let i=0;i<clipped.length;i++){
+      const [sx,sy]=view.groundToScreen(clipped[i][0],clipped[i][1],0);
+      i?mm.lineTo(sx,sy):mm.moveTo(sx,sy);
+    }
+    mm.closePath();
+    mm.fillStyle=fill;mm.fill();
+    mm.strokeStyle=stroke;mm.lineWidth=lw;mm.stroke();
+  };
+
+  // Ground-plane overlays rendered after roads and underneath 3D extruded buildings.
+  const drawGroundOverlays=():void=>{
+    const gangsArr=refs.gangs;
+    if(!raceOn&&!mgActive&&gangsArr)for(const g of gangsArr){
+      if(g.defeated||Math.hypot(g.x-pp.x,g.z-pp.z)>reach+g.r)continue;
+      const pts:[number,number][]=[];
+      for(let i=0;i<24;i++){
+        const a=i*Math.PI*2/24;
+        pts.push([g.x+Math.cos(a)*g.r,g.z+Math.sin(a)*g.r]);
+      }
+      drawGroundPoly(pts,g.cssA,g.css,1.3);
+    }
+
+    if(!raceOn&&!mgActive){
+      const drawCone=(ux:number,uz:number,facing:number,range:number,half:number,hot:boolean):void=>{
+        if(Math.hypot(ux-pp.x,uz-pp.z)>reach+range)return;
+        const a0=Math.atan2(Math.cos(facing),Math.sin(facing));
+        const pts:[number,number][]=[[ux,uz]];
+        const segs=8;
+        for(let i=0;i<=segs;i++){
+          const a=a0-half+(2*half*i)/segs;
+          pts.push([ux+Math.cos(a)*range,uz+Math.sin(a)*range]);
+        }
+        drawGroundPoly(
+          pts,
+          hot?'rgba(255,66,94,.34)':'rgba(128,156,255,.16)',
+          hot?'rgba(255,98,122,.78)':'rgba(136,168,255,.42)',
+          1.1,
+        );
+      };
+      for(const c of refs.cops||[])
+        drawCone(c.g.position.x,c.g.position.z,c.heading,COP_VIEW_RANGE,COP_VIEW_HALF,!!c.sees);
+      for(const o of refs.officers||[]){
+        if(o.dead||o.mode==='return')continue;
+        drawCone(o.g.position.x,o.g.position.z,o.g.rotation.y,OFF_VIEW_RANGE,OFF_VIEW_HALF,!!o.sees);
+      }
+    }
+
+    // GTA VI neon-pink / mint GPS guideline on the 3D ground plane toward an active objective.
+    let gpsTarget:{x:number;z:number;col:string}|null=null;
+    if(raceOn){
+      const list=(bOn?(refs.boatRaceBlips?.()||[]):(refs.raceBlips?.()||[])) as HudBlip[];
+      const curCp=list.find(b=>b.current);
+      if(curCp)gpsTarget={x:curCp.x,z:curCp.z,col:'#ff5298'};
+    }else if(mgActive){
+      const curMg=(MiniGame.activeBlips() as HudBlip[]).find(b=>b.reveal===false&&(b.current||true));
+      if(curMg)gpsTarget={x:curMg.x,z:curMg.z,col:'#ff5298'};
+    }else{
+      const sb=((refs.storyBlips?.()||[]) as HudBlip[])[0];
+      if(sb)gpsTarget={x:sb.x,z:sb.z,col:'#4be6c4'};
+      else{
+        const tx=refs.taxiTarget?.();
+        if(tx&&tx.kind!=='taxi'&&!inGangTerritory(tx.x,tx.z))gpsTarget={x:tx.x,z:tx.z,col:'#ff5298'};
+        else{
+          const dl=refs.getDelivery?.();
+          if(dl&&!inGangTerritory(dl.x,dl.z))gpsTarget={x:dl.x,z:dl.z,col:'#ff5298'};
+        }
+      }
+    }
+    if(gpsTarget){
+      const [tx,ty]=pinPt(gpsTarget.x,gpsTarget.z);
+      const grad=mm.createLinearGradient(cx,cy,tx,ty);
+      grad.addColorStop(0,'rgba(255,82,152,0)');
+      grad.addColorStop(.24,gpsTarget.col);
+      grad.addColorStop(1,gpsTarget.col);
+      mm.save();
+      mm.strokeStyle=grad;
+      mm.lineWidth=2.8;
+      mm.lineCap='round';
+      mm.shadowColor=gpsTarget.col;
+      mm.shadowBlur=6;
+      mm.beginPath();mm.moveTo(cx,cy);mm.lineTo(tx,ty);mm.stroke();
+      mm.restore();
+    }
+  };
+
+  // 3D tilted vector radar (parks, Rio do Peixe, tapered streets, ground overlays, and 3D extruded buildings).
+  (refs.divinoMinimap as ((c:CanvasRenderingContext2D,v:RadarView,p:{x:number;z:number},g?:()=>void)=>void)|undefined)?.(mm,view,pp,drawGroundOverlays);
 
   // Blips de objetivo agora usam o MESMO esquema de ícone dos POIs (em vez de
   // quadradinhos coloridos sem significado): polícia=distintivo, entrega=caixa,
   // táxi=pessoa, vigilante=alvo, paramédico=cruz, história=letra/losango.
   const cops=refs.cops||[];
   for(const c of cops){
-    const[px,py]=mmBlip(c.g.position.x,c.g.position.z,pp,scale);
+    const[px,py]=pinPt(c.g.position.x,c.g.position.z);
     mmCircleIcon(mm,px,py,{x:0,z:0,icon:'cop',color:'#3e7bff'},.78);
   }
-  // Sessão de mini game (não-corrida) em curso: o radar mostra SÓ os alvos dela.
-  // Nada de POIs/entregas/história/outros mini games — o mapa fica limpo.
+  // Active mini-game session (non-race): show only its targets on the radar.
   if(mgActive){
     for(const b of MiniGame.activeBlips() as HudBlip[]){
-      if(b.reveal!==false){ // POI fixo: só perto, posição direta
+      if(b.reveal!==false){
         if(Math.hypot(b.x-pp.x,b.z-pp.z)>MM_POI_REVEAL)continue;
-        mmCircleIcon(mm,MM_C+(b.x-pp.x)*scale,MM_C+(b.z-pp.z)*scale,b);
-      }else{ // alvo ativo: sempre visível, preso na borda do radar
-        const[px,py]=mmBlip(b.x,b.z,pp,scale);
+        mmCircleIcon(mm,...project(b.x,b.z,false),b);
+      }else{
+        const[px,py]=pinPt(b.x,b.z);
         mmCircleIcon(mm,px,py,b,b.current?1:.82);
       }
     }
   }
-  // Demais objetivos/minigames ficam ESCONDIDOS durante a corrida de rua
   else if(!raceOn){
-    // POIs fixos (lojas/serviços): só aparecem quando o jogador chega perto —
-    // antes ficavam todos presos na borda e o radar virava uma sopa de ícones.
-    // O mapa completo (tecla M) continua listando todos, longe ou perto.
     for(const b of refs.interiorBlips?.()||[]){
       if(Math.hypot(b.x-pp.x,b.z-pp.z)>MM_POI_REVEAL)continue;
-      mmCircleIcon(mm,MM_C+(b.x-pp.x)*scale,MM_C+(b.z-pp.z)*scale,b);
+      mmCircleIcon(mm,...project(b.x,b.z,false),b);
     }
-    const ws=refs.workshopBlip?.(); // oficina de custom (não é Interior)
+    const ws=refs.workshopBlip?.();
     if(ws&&Math.hypot(ws.x-pp.x,ws.z-pp.z)<=MM_POI_REVEAL)
-      mmCircleIcon(mm,MM_C+(ws.x-pp.x)*scale,MM_C+(ws.z-pp.z)*scale,ws);
-    // Pontos fixos de minigame (overkill/vigilante/paramédico): mesmo gate de
-    // proximidade dos POIs, pra o radar não voltar a entulhar de ícone.
+      mmCircleIcon(mm,...project(ws.x,ws.z,false),ws);
     const ov=refs.overkillBlip?.(),vg=refs.vigilanteStart?.(),pm=refs.paramedicStart?.();
     for(const m of[ov&&{...ov,icon:'skull',color:'#ff2e88'},
       vg&&{...vg,icon:'cop',color:'#3e7bff'},
       pm&&{...pm,icon:'cross',color:'#19e3ff'}] as (HudBlip | undefined | false)[]){
       if(!m||inGangTerritory(m.x,m.z)||Math.hypot(m.x-pp.x,m.z-pp.z)>MM_POI_REVEAL)continue;
-      mmCircleIcon(mm,MM_C+(m.x-pp.x)*scale,MM_C+(m.z-pp.z)*scale,m);
+      mmCircleIcon(mm,...project(m.x,m.z,false),m);
     }
     const delivery=refs.getDelivery?.();
     if(delivery&&!inGangTerritory(delivery.x,delivery.z)){
-      const[px,py]=mmBlip(delivery.x,delivery.z,pp,scale);
+      const[px,py]=pinPt(delivery.x,delivery.z);
       mmCircleIcon(mm,px,py,{x:0,z:0,icon:'package',color:'#ffd24a'});
     }
-    const taxiT=refs.taxiTarget?.(); // táxi livre / passageiro / destino
+    const taxiT=refs.taxiTarget?.();
     if(taxiT&&!inGangTerritory(taxiT.x,taxiT.z)){
-      const[px,py]=mmBlip(taxiT.x,taxiT.z,pp,scale);
+      const[px,py]=pinPt(taxiT.x,taxiT.z);
       mmCircleIcon(mm,px,py,{x:0,z:0,
         icon:taxiT.kind==='taxi'?'taxi':taxiT.kind==='pickup'?'person':'flag',
         color:taxiT.kind==='taxi'?'#f5c518':'#5eff8a'});
     }
-    for(const b of refs.vigilanteBlips?.()||[]){ // criminoso em fuga (vigilante)
-      const[px,py]=mmBlip(b.x,b.z,pp,scale);
+    for(const b of refs.vigilanteBlips?.()||[]){
+      const[px,py]=pinPt(b.x,b.z);
       mmCircleIcon(mm,px,py,{x:0,z:0,icon:'target',color:b.col||'#ff3b56'},b.current?1:.82);
     }
-    for(const b of refs.paramedicBlips?.()||[]){ // feridos / hospital (paramedic)
-      const[px,py]=mmBlip(b.x,b.z,pp,scale);
+    for(const b of refs.paramedicBlips?.()||[]){
+      const[px,py]=pinPt(b.x,b.z);
       mmCircleIcon(mm,px,py,{x:0,z:0,icon:'cross',color:b.col||'#5eff8a'},b.current?1:.82);
     }
-    // minigames registrados (firefighter, rampage, hidden packages, etc.)
     for(const fn of refs.miniBlips||[])for(const b of fn()){
-      if(inGangTerritory(b.x,b.z))continue; // mini-game nunca em território de gangue
-      if(b.reveal!==false){ // POI fixo: só aparece perto, posição direta
+      if(inGangTerritory(b.x,b.z))continue;
+      if(b.reveal!==false){
         if(Math.hypot(b.x-pp.x,b.z-pp.z)>MM_POI_REVEAL)continue;
-        mmCircleIcon(mm,MM_C+(b.x-pp.x)*scale,MM_C+(b.z-pp.z)*scale,b);
-      }else{ // alvo ativo: sempre visível, preso na borda do radar
-        const[px,py]=mmBlip(b.x,b.z,pp,scale);
+        mmCircleIcon(mm,...project(b.x,b.z,false),b);
+      }else{
+        const[px,py]=pinPt(b.x,b.z);
         mmCircleIcon(mm,px,py,b,b.current?1:.82);
       }
     }
   }
-  // Corrida (rua/lanchas): SÓ fora de outra sessão de mini game (regra "um por vez":
-  // estando num mini game, nenhum ícone de corrida aparece no radar). Durante UMA
-  // corrida, a largada ociosa da OUTRA some — antes a de rua mostrava a largada das
-  // lanchas e vice-versa. Bandeira no checkpoint atual + próximos como anéis apagados.
   if(!mgActive){
     const rb: HudBlip[]=[];
-    if(!bOn)rb.push(...(refs.raceBlips?.()||[]));     // corrida de rua: some durante a de lanchas
-    if(!rOn)rb.push(...(refs.boatRaceBlips?.()||[])); // corrida de lanchas: some durante a de rua
+    if(!bOn)rb.push(...(refs.raceBlips?.()||[]));
+    if(!rOn)rb.push(...(refs.boatRaceBlips?.()||[]));
     for(const b of rb){
-      if(!raceOn&&inGangTerritory(b.x,b.z))continue; // largada ociosa nunca em zona de gangue
-      const[px,py]=mmBlip(b.x,b.z,pp,scale);
+      if(!raceOn&&inGangTerritory(b.x,b.z))continue;
+      const[px,py]=pinPt(b.x,b.z);
       if(b.current)mmCircleIcon(mm,px,py,{x:0,z:0,icon:'flag',color:'#ff8a1e'});
       else{
         mm.fillStyle='rgba(255,138,30,.5)';mm.strokeStyle='rgba(20,9,31,.8)';mm.lineWidth=1.4;
@@ -562,37 +686,25 @@ export function drawMinimap(): void {
   // as more important than anything else on the radar. Hidden during a race or a
   // mini-game session (the radar then shows only that session).
   if(!mgActive&&!raceOn)for(const b of refs.storyBlips?.()||[]){
-    const[px,py]=mmBlip(b.x,b.z,pp,scale);
+    const[px,py]=pinPt(b.x,b.z);
     storyHalo(mm,px,py,b.color||'#ffd24a',1);
     mmCircleIcon(mm,px,py,b,1.32);
   }
 
-  // seta do jogador no centro, girando com a direção (mapa fixo no norte)
   mm.save();
-  mm.translate(MM_C,MM_C);mm.rotate(-th);
-  mm.fillStyle='#fff';mm.strokeStyle='#000';mm.lineWidth=1.4;
-  mm.beginPath();
-  mm.moveTo(0,-7);mm.lineTo(-5,5.5);mm.lineTo(0,2.8);mm.lineTo(5,5.5);
-  mm.closePath();mm.fill();mm.stroke();
+  mm.translate(cx,cy);mm.rotate(angle-(h-Math.PI));
+  mm.shadowColor='rgba(6,8,16,.72)';mm.shadowBlur=5;
+  mm.beginPath();mm.arc(0,0,7.2,0,2*Math.PI);
+  mm.fillStyle='#15141f';mm.fill();mm.strokeStyle='#fff';mm.lineWidth=1.35;mm.stroke();
+  mm.shadowBlur=0;
+  mm.beginPath();mm.moveTo(0,-4.9);mm.lineTo(-3.4,3.6);mm.lineTo(0,1.7);mm.lineTo(3.4,3.6);
+  mm.closePath();mm.fillStyle='#fff';mm.fill();
   mm.restore();
-  mm.restore();
-
-  // radar rim: the blue of the enamel street plates, inside the white frame (CSS #mapwrap)
-  mm.strokeStyle='rgba(20,16,12,.96)';mm.lineWidth=6;
-  mm.beginPath();mm.arc(MM_C,MM_C,MM_R-2,0,Math.PI*2);mm.stroke();
-  mm.strokeStyle='#1f4f99';mm.lineWidth=3;
-  mm.beginPath();mm.arc(MM_C,MM_C,MM_R-4,0,Math.PI*2);mm.stroke();
-  mm.strokeStyle='rgba(255,255,255,.42)';mm.lineWidth=1;
-  mm.beginPath();mm.arc(MM_C,MM_C,MM_R-5.8,0,Math.PI*2);mm.stroke();
-
-  // marcador de norte no topo do aro
-  const ny=MM_C-MM_R+2;
-  mm.fillStyle='#08050a';
-  mm.beginPath();mm.arc(MM_C,ny,7,0,Math.PI*2);mm.fill();
-  mm.strokeStyle='#fff';mm.lineWidth=1.4;mm.stroke();
-  mm.fillStyle='#fff';mm.font='bold 9px monospace';
-  mm.textAlign='center';mm.textBaseline='middle';
-  mm.fillText('N',MM_C,ny+.5);
+  const [nx,ny]=north;
+  mm.fillStyle='#14131e';mm.strokeStyle='rgba(255,255,255,.72)';mm.lineWidth=1;
+  mm.beginPath();mm.arc(nx,ny,5.8,0,2*Math.PI);mm.fill();mm.stroke();
+  mm.font='800 8px "Outfit Variable",sans-serif';mm.fillStyle='#fff';
+  mm.textAlign='center';mm.textBaseline='middle';mm.fillText('N',nx,ny+.35);
 }
 
 // ---- Mapa completo (tecla M) ----------------------------------------------
@@ -693,44 +805,47 @@ export function drawFullMap(): void {
       push(b,'flag','#1ec8ff',bOn?(b.current?'PRÓXIMA BOIA':null):'CORRIDA DE LANCHAS',bOn&&!b.current);
   }
 
-  // Nomes das regiões (bairros + localidades): roxo temático, fonte nítida (opaca,
-  // contorno escuro forte, coords inteiras pra não borrar). Desenhados AGORA, já
-  // com os marks montados, pra desviar dos ícones: se um nome cai em cima de um
-  // ícone de minigame/atividade, sobe acima dele até descolar — nunca dois textos
-  // empilhados.
+  // Region labels on the full map: GTA VI wide uppercase slate-lavender county labels.
   const iconPts=marks.filter(m=>!m.faded).map(m=>{const[ix,iy]=P(m.x,m.z);return{x:ix,y:iy};});
   fm.textAlign='center';fm.textBaseline='middle';
   for(const r of mapRegionLabels){
     const txt=r.name.toUpperCase();
-    fm.font=`800 ${r.kind==='city'?12:14}px "Barlow Condensed",monospace`;
-    const hw=fm.measureText(txt).width/2+10;       // meia-largura do texto + folga
+    fm.font=`700 ${r.kind==='city'?14:17}px "Barlow Condensed","Outfit Variable",sans-serif`;
+    const hw=fm.measureText(txt).width/2+14;
     const[bx,by]=P(r.cx,r.cz);
-    let lx=Math.round(bx),ly=Math.round(by);
-    // desvia na vertical (mantém o nome centrado no bairro): sobe acima do ícone
-    // mais alto que conflita; até 3 passos, caso suba pra cima de outro.
+    const lx=Math.round(bx);
+    let ly=Math.round(by);
     for(let pass=0;pass<3;pass++){
       let top=Infinity;
-      for(const p of iconPts)if(Math.abs(p.x-lx)<hw&&Math.abs(p.y-ly)<18)top=Math.min(top,p.y);
+      for(const p of iconPts)if(Math.abs(p.x-lx)<hw&&Math.abs(p.y-ly)<22)top=Math.min(top,p.y);
       if(top===Infinity)break;
-      ly=Math.round(top-22);
+      ly=Math.round(top-26);
     }
-    fm.lineWidth=4;fm.strokeStyle='rgba(13,4,24,.96)';fm.strokeText(txt,lx,ly); // contorno nítido
-    fm.fillStyle='#c98bff';fm.fillText(txt,lx,ly);                              // roxo temático
+    fm.lineWidth=3.5;fm.lineJoin='round';fm.strokeStyle='rgba(15,18,32,.78)';fm.strokeText(txt,lx,ly);
+    fm.fillStyle='#7882a6';fm.fillText(txt,lx,ly);
   }
+  const labelBoxes:{x0:number;y0:number;x1:number;y1:number}[]=[];
   for(const m of marks){
     const[px,py]=P(m.x,m.z);
-    if(m.faded){ // trilha dos próximos checkpoints/boias: anel apagado, sem rótulo
-      fm.fillStyle='rgba(255,138,30,.5)';fm.strokeStyle='rgba(20,9,31,.8)';fm.lineWidth=1.6;
+    if(m.faded){
+      fm.fillStyle='rgba(255,104,159,.45)';fm.strokeStyle='rgba(21,25,42,.9)';fm.lineWidth=1.6;
       fm.beginPath();fm.arc(px,py,5,0,Math.PI*2);fm.fill();fm.stroke();
       continue;
     }
-    if(m.big)storyHalo(fm,px,py,m.color||'#ffd24a',1.6);
-    mmCircleIcon(fm,px,py,m,m.big?1.9:1.25);
+    if(m.big)storyHalo(fm,px,py,m.color||'#4be6c4',1.5);
+    mmCircleIcon(fm,px,py,m,m.big?1.7:1.2);
     if(m.label){
-      fm.font='700 10px "Barlow Condensed",monospace';fm.textAlign='center';fm.textBaseline='top';
-      const ly=py+(m.big?21:15);
-      fm.lineWidth=3;fm.strokeStyle='rgba(5,3,8,.92)';fm.strokeText(m.label,px,ly);
-      fm.fillStyle=m.big?(m.color||'#ffd24a'):'#ffe9c9';fm.fillText(m.label,px,ly);
+      fm.font='600 11px "Outfit Variable",sans-serif';fm.textAlign='center';fm.textBaseline='top';
+      const w=fm.measureText(m.label).width+6;
+      let ly=py+(m.big?16:11);
+      for(let step=0;step<2;step++){
+        const hit=labelBoxes.some(b=>px-w/2<b.x1&&px+w/2>b.x0&&ly<b.y1&&ly+12>b.y0);
+        if(!hit)break;
+        ly=step===0?py-(m.big?34:28):ly+13;
+      }
+      labelBoxes.push({x0:px-w/2,y0:ly,x1:px+w/2,y1:ly+12});
+      fm.lineWidth=3.2;fm.lineJoin='round';fm.strokeStyle='rgba(15,18,32,.92)';fm.strokeText(m.label,px,ly);
+      fm.fillStyle=m.big?'#ff86b6':'#eee4ea';fm.fillText(m.label,px,ly);
     }
   }
   // ---- live NPC overlay ("Show NPCs"): trail to the current destination, then a
@@ -755,7 +870,7 @@ export function drawFullMap(): void {
 
   drawFmPlayer(P);
 }
-// Player marker (arrow + "YOU"), same convention as the radar: north up, the arrow turns.
+// Player marker on the full map: GTA VI dark circular disc + white chevron + subtle white reticle arcs.
 function drawFmPlayer(P:(wx:number,wz:number)=>Pt):void{
   if(!fm)return;
   const pp=refs.playerPos?.();
@@ -763,26 +878,52 @@ function drawFmPlayer(P:(wx:number,wz:number)=>Pt):void{
     const[px,py]=P(pp.x,pp.z);
     const c=refs.getCur?.();
     const h=refs.getPlayerHeading?.()??c?.heading??0;
-    fm.save();fm.translate(px,py);fm.rotate(-(h-Math.PI));
-    fm.fillStyle='#fff';fm.strokeStyle='#000';fm.lineWidth=2;
-    fm.beginPath();fm.moveTo(0,-11);fm.lineTo(-8,9);fm.lineTo(0,4.5);fm.lineTo(8,9);
-    fm.closePath();fm.fill();fm.stroke();fm.restore();
-    fm.font='700 11px "Barlow Condensed",monospace';fm.textAlign='center';fm.textBaseline='top';
-    fm.lineWidth=3;fm.strokeStyle='rgba(5,3,8,.92)';fm.strokeText('VOCÊ',px,py+13);
-    fm.fillStyle='#9bf0ff';fm.fillText('VOCÊ',px,py+13);
+    fm.save();fm.translate(px,py);
+    // Subtle 4-arc white reticle ring matching GTA VI's pause map player focus.
+    fm.strokeStyle='rgba(255,255,255,.78)';fm.lineWidth=2;fm.lineCap='round';
+    for(let i=0;i<4;i++){
+      const a=i*Math.PI/2+.26;
+      fm.beginPath();fm.arc(0,0,17,a,a+Math.PI/2-.52);fm.stroke();
+    }
+    fm.rotate(-(h-Math.PI));
+    fm.beginPath();fm.arc(0,0,11.5,0,Math.PI*2);
+    fm.fillStyle='#15141f';fm.fill();fm.strokeStyle='#ffffff';fm.lineWidth=2.2;fm.stroke();
+    fm.fillStyle='#ffffff';
+    fm.beginPath();fm.moveTo(0,-7.2);fm.lineTo(-5.2,5.3);fm.lineTo(0,2.5);fm.lineTo(5.2,5.3);
+    fm.closePath();fm.fill();fm.restore();
+    fm.font='700 12px "Outfit Variable",sans-serif';fm.textAlign='center';fm.textBaseline='top';
+    fm.lineWidth=3.5;fm.lineJoin='round';fm.strokeStyle='rgba(15,18,32,.92)';fm.strokeText('VOCÊ',px,py+20);
+    fm.fillStyle='#ffffff';fm.fillText('VOCÊ',px,py+20);
   }
 }
 
 export function updateHUD(dt: number): void {
   shownMoney+=(state.money-shownMoney)*Math.min(1,8*dt);
   if(Math.abs(shownMoney-state.money)<1)shownMoney=state.money;
-  const moneyS='R$'+String(Math.max(0,Math.round(shownMoney))).padStart(8,'0');
-  if(moneyS!==_money){hudMoney.textContent=moneyS;_money=moneyS;}
+  const nextMoney=Math.max(0,Math.round(shownMoney));
+  if(nextMoney!==_money){
+    hudMoney.textContent='R$ '+cashFormat.format(nextMoney);
+    hudMoney.classList.add('show');moneyT=3;
+    _money=nextMoney;
+  }
+  if(moneyT>0&&(moneyT-=dt)<=0)hudMoney.classList.remove('show');
+  if(driving!==(state.mode==='car')){
+    driving=state.mode==='car';
+    hudStatus.classList.toggle('driving',driving);
+    hudVitals.classList.toggle('driving',driving);
+  }
   const min=Math.floor(getTod()*1440);              // clock follows the day/night cycle
   const clockS=String(Math.floor(min/60)).padStart(2,'0')+':'+String(min%60).padStart(2,'0');
   if(clockS!==_clock){hudClock.textContent=clockS;_clock=clockS;}
   const hp=Math.max(0,Math.round(state.health));
-  if(hp!==_health){hudHealth.textContent=String(hp);_health=hp;}
+  if(hp!==_health){
+    hudHealth.textContent=String(hp);
+    healthMeter.setAttribute('aria-valuenow',String(hp));
+    healthMeter.style.setProperty('--hp',Math.min(100,hp)+'%');
+    healthMeter.classList.toggle('low',hp<=25);
+    healthMeter.classList.toggle('full',hp>=100);
+    _health=hp;
+  }
   const w=Math.floor(state.wanted);
   if(w!==_wanted){
     // As estrelas só aparecem com pelo menos 1 nível de procurado; em w=0 o
@@ -828,12 +969,12 @@ export function updateHUD(dt: number): void {
   const wh=refs.getWeaponHud?.() as WeaponHud | undefined;
   if(wh){
     drawHudWeaponIcon(wh);
-    if(hudWeaponName&&wh.name!==_wname){hudWeaponName.textContent=wh.name;hudWeaponName.style.display='block';_wname=wh.name;}
+    if(hudWeaponName&&wh.name!==_wname){hudWeaponName.textContent=wh.name;hudWeaponName.classList.toggle('melee',!!wh.infinite);_wname=wh.name;}
     if(wh.infinite){hudWeaponAmmo.style.display='none';}
     else{
-      hudWeaponAmmo.style.display='block';
+      hudWeaponAmmo.style.display='flex';
       hudAmmoNow.textContent=String(wh.ammo);
-      hudAmmoMax.textContent='/'+wh.max;
+      hudAmmoMax.textContent=String(wh.max);
       hudWeaponAmmo.classList.toggle('low',!!wh.low);
     }
   }
@@ -857,7 +998,7 @@ export function updateHUD(dt: number): void {
   const action=getInteractAction();
   const showPrompt=action.enabled&&!input.touchActive;
   if(showPrompt){
-    const html=`<b>E</b> - ${action.prompt??""}`;
+    const html=`<b>E</b> ${action.prompt??""}`;
     if(html!==_prompt){hudPrompt.innerHTML=html;_prompt=html;}
   }
   if(showPrompt!==_promptShown){hudPrompt.style.display=showPrompt?'block':'none';_promptShown=showPrompt as boolean;}

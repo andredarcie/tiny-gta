@@ -92,8 +92,9 @@ export function buildSurveyedStreet(spec:StreetSpec,pts:[number,number][],hw:num
   const poles:{x:number;y:number;z:number;ry:number}[]=[];
   const P=spec.poles??{side:'S',start:16,every:34};
   for(let s=P.start;s<pts.reduce((a,_,i)=>i?a+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]):0,0)-4;s+=P.every){
-    if(CROSS.some(c=>Math.abs(c-s)<9))continue;
-    const f=alongPolyline(pts,s),[nx,nz]=sideNormal(f,P.side),x=f.x+nx*(hw+.35),z=f.z+nz*(hw+.35),ry=Math.atan2(-nx,-nz);
+    const station=P.positions?.[s]??s;
+    if(CROSS.some(c=>Math.abs(c-station)<9))continue;
+    const f=alongPolyline(pts,station),[nx,nz]=sideNormal(f,P.side),x=f.x+nx*(hw+.35),z=f.z+nz*(hw+.35),ry=Math.atan2(-nx,-nz);
     const y=H(x,z)+lift-.05,pole=Poste.build({transformer:!!P.transformers?.includes(s)});
     pole.position.set(x,y,z);pole.rotation.y=ry;place(pole);
     poles.push({x,y,z,ry});addObb(x,z,.4,.4,0,y+11);

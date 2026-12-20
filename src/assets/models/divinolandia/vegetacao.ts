@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {matte} from '../matte.ts';
+import {canopyGeometry,canopyMaterial,bark as trunkM} from './folhas.ts';
 import {DIVINO} from '@/core/palette.ts';
 import {leafMat,leafMass} from './copa.ts';
 
@@ -9,19 +10,15 @@ import {leafMat,leafMass} from './copa.ts';
 //  - café: coffee rows — the defining landscape of the town's slopes (coffee and potato are
 //    the economy). Each instance is one ~9 m hedge of a row; rows follow the contour lines.
 // Instances are grouped in square chunks so whole chunks are culled by distance.
-const trunkM=matte({color:DIVINO.trunk});
-// crowns are lumpy leaf masses with the leaf texture (copa.ts), not faceted balls
-// Instance colours are linear, like material colours. The white leaf material keeps
-// leafMat's detail-map compensation, so material * instance colour matches each
-// former palette material without a separate draw for every tone.
+// Instance colours multiply a single shared cutout material per chunk.
 const leafColors=DIVINO.tree.map(c=>new THREE.Color(c));
-const crownM=leafMat(0xffffff);
-const eucaM=leafMat(0x55664a),eucaTrunkM=matte({color:0xb9b0a0});
+const crownM=canopyMaterial(0xffffff);
+const eucaM=canopyMaterial(0x55664a),eucaTrunkM=matte({color:0xb9b0a0});
 const coffeeM=leafMat(DIVINO.coffee);
 const trunkG=new THREE.CylinderGeometry(.16,.26,3,7);trunkG.translate(0,1.5,0);
-const crownG=leafMass(1,.24,2).clone();crownG.scale(2.7,2.1,2.7);crownG.translate(0,4.7,0);
+const crownG=canopyGeometry(7,20);crownG.scale(2.7,2.1,2.7);crownG.translate(0,4.7,0);
 const eucaTrunkG=new THREE.CylinderGeometry(.12,.2,9,6);eucaTrunkG.translate(0,4.5,0);
-const eucaCrownG=leafMass(2,.3,2).clone();eucaCrownG.scale(1.4,3.2,1.4);eucaCrownG.translate(0,10.5,0);
+const eucaCrownG=canopyGeometry(8,18);eucaCrownG.scale(1.4,3.2,1.4);eucaCrownG.translate(0,10.5,0);
 const coffeeG=leafMass(3,.18,1,6).clone();coffeeG.scale(4.6,.95,.8);coffeeG.translate(0,.85,0);
 
 export type Inst={x:number;y:number;z:number;s:number;r:number};
@@ -46,7 +43,7 @@ export function makeTrees(list:Inst[]):THREE.Group[]{
   for(const[k,arr]of chunked(list)){
     const g=new THREE.Group(),euca=arr.filter((_,i)=>i%11===0),broad=arr.filter((_,i)=>i%11!==0);
     if(broad.length){
-      g.add(inst(trunkG,trunkM,broad,false));
+      g.add(inst(trunkG,trunkM,broad,true));
       g.add(inst(crownG,crownM,broad,true,leafColors));
     }
     if(euca.length){g.add(inst(eucaTrunkG,eucaTrunkM,euca,false));g.add(inst(eucaCrownG,eucaM,euca,true));}

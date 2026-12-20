@@ -1,3 +1,4 @@
+import {pavement} from './superficies.ts';
 import * as THREE from 'three';
 import {matte} from '../matte.ts';
 import {cutAlong} from './terreno.ts';
@@ -20,18 +21,18 @@ export const STREET_TOP=.21;
 export type P2=[number,number];
 
 const off=(n:number):Partial<THREE.MeshLambertMaterialParameters>=>({polygonOffset:true,polygonOffsetFactor:-n,polygonOffsetUnits:-n});
-export const lawnM=matte({color:0x5f7a40,map:gramaTexture(),...off(2)});
-export const pathM=matte({map:sextavadoTexture('vermelho'),...off(5)});
-export const pathEdgeM=matte({map:sextavadoTexture('cinza'),...off(4)});
-export const walkM=matte({map:sextavadoTexture('rosa'),...off(6)});
-export const walkEdgeM=matte({map:sextavadoTexture('cinza'),...off(7)});
-export const stoneM=matte({color:0xd4cfc3,...off(5)});
-export const zigzagM=matte({map:zigzagTexture(),...off(6)});
+export const lawnM=pavement({color:0x5f7a40,map:gramaTexture(),...off(2)});
+export const pathM=pavement({map:sextavadoTexture('vermelho'),...off(5)});
+export const pathEdgeM=pavement({map:sextavadoTexture('cinza'),...off(4)});
+export const walkM=pavement({map:sextavadoTexture('rosa'),...off(6)});
+export const walkEdgeM=pavement({map:sextavadoTexture('cinza'),...off(7)});
+export const stoneM=pavement({color:0xd4cfc3,...off(5)});
+export const zigzagM=pavement({map:zigzagTexture(),...off(6)});
 export const curbM=matte({color:0xd9d5cc,side:THREE.DoubleSide});
 export const soilM=matte({color:0x6f4a33,...off(3)});
-export const stepsM=matte({map:degrausTexture(),...off(6)});
-const stripeM=matte({map:sextavadoTexture('vermelho'),...off(9)});
-export const settM=matte({map:settTexture(),...off(3)});
+export const stepsM=pavement({map:degrausTexture(),...off(6)});
+const stripeM=pavement({map:sextavadoTexture('vermelho'),...off(9)});
+export const settM=pavement({map:settTexture(),...off(3)});
 const TILE=new Map<THREE.Material,[number,number]>([[lawnM,[GRAMA_TILE_M,GRAMA_TILE_M]],[pathM,[SEXT_W,SEXT_H]],[pathEdgeM,[SEXT_W,SEXT_H]],
   [walkM,[SEXT_W,SEXT_H]],[walkEdgeM,[SEXT_W,SEXT_H]],[zigzagM,[ZIGZAG_TILE_M,ZIGZAG_TILE_M]],[stoneM,[1,1]],[soilM,[1,1]],[stepsM,[1,1]],[settM,[SETT_TILE_M,SETT_TILE_M]],[stripeM,[SEXT_W,SEXT_H]]]);
 

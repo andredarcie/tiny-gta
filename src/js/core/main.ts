@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {state,input,refs,keys} from '@/core/state.ts';
 import {economy} from '@/core/economy.ts'; // money ledger — imported here so the genesis tx seeds at boot
-import {renderer,scene,camera,clouds,dlight,sunDir,setRenderScale,getRenderScale,renderFrame} from '@/core/engine.ts';
+import {renderer,scene,camera,dlight,sunDir,setRenderScale,getRenderScale,renderFrame} from '@/core/engine.ts';
 import {updateAudio,AC,master} from '@/audio/audio.ts';
 import {radioPlay} from '@/ui/radio.ts';
 import {drawMinimap,updateHUD,hideBig,tickFps,drawFullMap,mapNpcsShown} from '@/ui/hud.ts';
@@ -79,6 +79,7 @@ import {updateDoors} from '@/world/doors.ts';
 import {updatePropCulling,propChunks,finalizeProps} from '../../assets/models/props/prop-merge.ts';
 import {updateRuralCulling} from '@/world/rural-cull.ts'; // big authored landmarks (the farmhouse): fog cull
 import * as P from '@/core/profiler.ts'; // profiler embutido (tecla ` ou ?prof na URL)
+import {makePerson} from '../../assets/models/characters/pedestrian.ts';
 import {startWarmup} from '@/core/warmup.ts'; // background shader/geometry warmup (anti-hitch, non-blocking)
 import {validateRefs,auditRefs} from '@/core/refs.ts'; // boot-time check of the late-binding ref contract
 
@@ -108,7 +109,7 @@ declare global {
       film: (on: boolean) => boolean;
       filmFrame: (cam: FilmCam, dt: number) => boolean;
       filmKit: () => {THREE: typeof THREE; scene: THREE.Scene; camera: THREE.PerspectiveCamera; renderer: THREE.WebGLRenderer;
-        groundHeight: (x: number, z: number) => number; setTod: (t: number) => void; setRenderScale: (s: number) => void};
+        groundHeight: (x: number, z: number) => number; setTod: (t: number) => void; setRenderScale: (s: number) => void; makePerson: typeof makePerson};
       enterCar: () => string;
       enterPrimaryCar: () => string;
       exitCar: () => string;
@@ -123,6 +124,7 @@ declare global {
       startRampage: () => boolean;
       equipWeapon: (id: string) => boolean;
       setHealth: (hp: number) => number;
+      setWanted: (level: number, spotted?: boolean) => number;
       vmArms: () => {x: number; y: number; z: number; visible: boolean};
       farm: (cmd: string) => unknown;
       audioStart: () => Promise<number>;
@@ -341,10 +343,6 @@ function step(dt: number){
   if(state.paused||state.orientationBlocked){renderFrame(dt);return;}
   state.time+=dt;
 
-  for(const c of clouds){
-    c.position.x+=c.userData.v*dt;
-    if(c.position.x>550)c.position.x=-550;
-  }
   P.begin('daynight');if(profileView)setTod(.5);updateDayNight(profileView?0:dt);P.end();
 
   if(!state.started){
@@ -539,15 +537,17 @@ function applyProfileView(){
   camera.position.set(v.x,groundHeight(v.x,v.z)+v.height,v.z);
   camera.lookAt(v.targetX,groundHeight(v.targetX,v.targetZ)+v.targetHeight,v.targetZ);
 }
-let _emaDt=16.7,_frames=0,_scaleLocked=false;
-function adaptResolution(ms: number){
-  if(profileView)return;
-  if(ms<1||ms>200)return; // hitch isolado (compile de shader, aba em 2º plano): ignora
-  _emaDt=_emaDt*.9+ms*.1;
-  if(_scaleLocked)return;
-  if(++_frames<60)return; // deixa o tempo de frame estabilizar antes de decidir
-  _scaleLocked=true;
-  if(_emaDt>22)setRenderScale(Math.sqrt(14/_emaDt)); // <45fps no pior caso: mira ~70fps
+// Ignore the initial shader uploads. Reconsider quality only after sustained
+// load or headroom, so a slow boot cannot leave the city permanently blurred.
+let resolutionFrames=0,frameSum=0;
+function adaptResolution(ms:number){
+  if(profileView||document.hidden||ms<1||ms>100)return;
+  frameSum+=ms;
+  if(++resolutionFrames<120)return;
+  const mean=frameSum/resolutionFrames,scale=getRenderScale();
+  resolutionFrames=frameSum=0;
+  if(mean>24)setRenderScale(scale*Math.sqrt(20/mean));
+  else if(mean<17.6&&scale<1)setRenderScale(Math.min(1,scale+.08));
 }
 window.__renderScale=getRenderScale; // debug/profiler
 
@@ -699,7 +699,7 @@ window.__test={
   },
   // Video: what a renderer needs to add its own set pieces to the live scene, built with
   // the game's own three.js (one THREE instance per page).
-  filmKit:()=>({THREE,scene,camera,renderer,groundHeight,setTod,setRenderScale}),
+  filmKit:()=>({THREE,scene,camera,renderer,groundHeight,setTod,setRenderScale,makePerson}),
   enterCar:()=>{
     if(state.mode!=='foot')return state.mode;
     const f=nearestCar(1e9);                 // nearest car at any distance
@@ -755,6 +755,8 @@ window.__test={
   equipWeapon:(id: string)=>equipWeaponById(id),
   // Set the local player's HP directly. Returns the applied value.
   setHealth:(hp: number)=>{state.health=hp;return state.health;},
+  // Set wanted stars directly for deterministic HUD inspection (pad fractional heat so cooldown doesn't immediately floor down).
+  setWanted:(level: number,spotted=true)=>{state.wanted=level>0?Math.min(6,level+.85):0;state.spotted=spotted;return Math.floor(state.wanted);},
   vmArms:()=>viewmodelArms(), // FP arms' camera-space offset (arm-motion test)
   farm:(cmd: string)=>refs.farmTest?.(cmd), // weed farm: 'stock' | 'ripen' | 'thirsty' | 'cure' -> state
   // Gore test: dismember the nearest living outdoor NPC ('head'|'arm'|'leg'|'gib'),

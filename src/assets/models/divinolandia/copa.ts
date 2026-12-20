@@ -9,7 +9,7 @@ import {folhagemTexture} from './texturas.ts';
 // the leaf-cluster detail texture (texturas.ts folhagemTexture). Not a model: no default
 // export — arvore-praca.ts, arvore-rua.ts, vegetacao.ts and the gardens build with it.
 
-const FOLIAGE_MEAN=.66;                 // average of the detail map: colours are lifted to match
+export const FOLIAGE_MEAN=.66;                 // average of the detail map: colours are lifted to match
 const mats=new Map<string,THREE.MeshLambertMaterial>();
 // leaf material of colour c (its daylight albedo — the detail map's average is compensated)
 export function leafMat(c:THREE.ColorRepresentation):THREE.MeshLambertMaterial{

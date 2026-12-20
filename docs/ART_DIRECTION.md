@@ -53,8 +53,9 @@ Street View (nov/2024) frames and the Google Maps satellite, kept locally under
 
 ## Known gaps (next steps)
 
-Characters are still the box dolls and vehicles the simple models — their shapes, not the
-colours, are what still reads as stylised.
+Characters are one smooth body with a face since 2026-10-30 (`characters/human-rig.ts`), but
+all of them still share one build, and vehicles are the simple models — their shapes, not
+the colours, are what still reads as stylised.
 
 ## HUD, menus and type — "interior de SP" (2026-10-21)
 

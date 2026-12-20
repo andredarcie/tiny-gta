@@ -21,7 +21,7 @@ export const SURFACE:Surface[]=[[0,100,'asphalt'],[100,272,'sett'],[272,400,'asp
 // cross streets that are cobbled too (seen at the corners)
 export const SETT_STREETS=['Rua Francisco Pereira de Souza','Rua Barão do Rio Branco','Rua Leonor Mendes de Barros'];
 // the pink corner house (dedicated model) stands on the SW corner of s=272
-export const ROSA_AT=272;
+export const ROSA_AT=271.74;  // end of the stone-paved segment, before the change of bearing
 
 const TILE='#a9573c',TILE_DARK='#8e4632',WHITE='#f1efe9';
 export const LOTS:Lot[]=[
@@ -93,13 +93,13 @@ export const LOTS:Lot[]=[
   {side:'N',s0:244,s1:258,f:{wall:'#e9e7e1',wallOnly:true,front:{h:2.3,c:'#e7e4dc'},behind:{w:12,d:10,at:7,roofColor:TILE,wall:'#f0ede6'}}},
   {side:'N',s0:258,s1:266,f:{wall:'#f2f1ed',roof:'hip',roofColor:TILE,setback:3.5,
     front:{h:.7,c:'#b45a3e',rail:{h:1,style:'bars',c:'#a3a6a8'}},open:[{t:'window',x:-1,w:1.3,shutters:'#f2f1ed'},{t:'window',x:2.2,w:1,grille:true}]}},
-  // ---------------- block C, south side (the pink corner house takes ~249–266, see ROSA_AT) ----------------
+  // ---------------- block C, south side (the pink corner house takes ~246–266, see ROSA_AT) ----------------
   {side:'S',s0:178,s1:190,f:{wall:'#9fa0a2',roof:'hip',roofColor:'#8f8b84',base:-1.8,plinth:{h:1.5,stone:true},
     open:[{t:'window',x:-2.6,w:1,y:1.7,shutters:'#7f8a94',frame:WHITE},{t:'door',x:1.6,w:.9,y:1.5,c:'#5a4a3a'}],balcony:{x:1.8,w:4.8,fl:0,rail:'white',depth:1.6}},walk:'cimento'},
   {side:'S',s0:190,s1:202,f:{wall:'#f1efea',roof:'hip',roofColor:TILE,open:[{t:'window',x:-2,w:1.4,frame:WHITE},{t:'window',x:2,w:1.4,grille:true}]}},
   {side:'S',s0:202,s1:226,f:{wall:'#cbb8a8',wallOnly:true,front:{h:2.4,c:'#c9b7a7',style:'plain'}},walk:'cimento'},
   {side:'S',s0:226,s1:234,f:{wall:'#efe7d8',roof:'hip',roofColor:TILE,setback:1.5,front:{h:2.2,c:'#ece4d5',gates:[{t:'gate',x:-.5,w:3.4,c:'#2d2622'}]}}},
-  {side:'S',s0:234,s1:249,f:{wall:'#e6ddc9',wallOnly:true,front:{h:2.4,style:'corrugated'},behind:{w:10,d:9,at:5,roofColor:TILE_DARK,wall:'#d9d1c1',floors:2}}},
+  {side:'S',s0:234,s1:246.2,f:{wall:'#e6ddc9',wallOnly:true,front:{h:2.4,style:'corrugated'},behind:{w:10,d:9,at:5,roofColor:TILE_DARK,wall:'#d9d1c1',floors:2}}},
   // ---------------- block D (Francisco P. de Souza → Joaquim Garcia), north side ----------------
   {side:'N',s0:278,s1:292,f:{floors:3,wall:'#e8dcc0',upper:'#ead9b8',roof:'gable',roofColor:'#4b3a33',fascia:'#3b2c26',eave:1,
     open:[{t:'shop',x:0,w:5,c:'#2d3944'},{t:'window',x:-3.5,w:1,fl:1},{t:'window',x:3.2,w:1,fl:1},{t:'window',x:1,w:.9,fl:2}],
@@ -137,7 +137,8 @@ export const TREES:Tree[]=[
 
 export const SPEC:StreetSpec={
   rua:RUA,cross:CROSS,surface:SURFACE,settStreets:SETT_STREETS,lots:LOTS,trees:TREES,
-  poles:{side:'S',start:16,every:34,transformers:[152,288]},
-  gapWalk:[{side:'S',block:2,k:'ceramica'}],
-  keepOut:[{side:'S',s0:249,s1:266,why:'pink corner house (casa-rosa-esquina.ts, ruas/extras.ts)'}],
+  // Frame 26-s248-sul: the pole is beside the garden wall, clear of the driveway.
+  poles:{side:'S',start:16,every:34,transformers:[152,288],positions:{254:247.5}},
+  gapWalk:[{side:'S',block:2,k:'floral'}],
+  keepOut:[{side:'S',s0:246.2,s1:266,why:'pink corner house (casa-rosa-esquina.ts, ruas/extras.ts)'}],
 };

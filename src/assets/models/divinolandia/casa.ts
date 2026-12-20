@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {roomWindows} from './superficies.ts';
 import {matte} from '../matte.ts';
 import {DIVINO,AWNINGS} from '@/core/palette.ts';
 import {rebocoTexture,telhaTexture} from './texturas.ts';
@@ -17,9 +18,9 @@ import {rebocoTexture,telhaTexture} from './texturas.ts';
 // per role), and finalizeCasas() merges each chunk into a handful of meshes.
 export const wallMat=matte({vertexColors:true,map:rebocoTexture()});
 export const roofMat=matte({vertexColors:true,flatShading:true,map:telhaTexture()});
-export const trimMat=matte({vertexColors:true,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+export const trimMat=roomWindows({vertexColors:true,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
 
-type Buf={p:number[];n:number[];c:number[];uv:number[]};
+type Buf={rooms?:number[];p:number[];n:number[];c:number[];uv:number[]};
 type Bucket={wall:Buf;roof:Buf;trim:Buf};
 const newBuf=():Buf=>({p:[],n:[],c:[],uv:[]});
 const CHUNK=200;
@@ -52,6 +53,7 @@ function tri(b:Buf,a:number[],bb:number[],c:number[],n:number[],cl:THREE.Color):
   const flip=cx*n[0]+cy*n[1]+cz*n[2]<0;
   for(const v of flip?[a,c,bb]:[a,bb,c]){
     b.p.push(v[0],v[1],v[2]);b.n.push(n[0],n[1],n[2]);b.c.push(cl.r,cl.g,cl.b);
+    if(b.rooms)b.rooms.push(0);
     const roof=n[1]>.15,tile=roof?1:3;
     b.uv.push((roof?v[0]:-n[2]*v[0]+n[0]*v[2])/tile,(roof?v[2]:v[1])/tile);
   }
@@ -139,8 +141,12 @@ function drawWindow(context:CasaContext,opening:Opening):void{
   const left=x-width/2,right=x+width/2,top=y+height;
   const sash=style===1?SILL:METAL;
   frontPanel(context,{x0:left-.09,x1:right+.09,y0:y-.08,y1:top+.09,color:FRAME});
+  const lights=context.bucket.trim.rooms!;
+  const start=lights.length;
   frontPanel(context,{x0:left,x1:right,y0:y,y1:top,color:GLASS,depth:.012});
   frontPanel(context,{x0:left+.04,x1:right-.04,y0:y+height*.55,y1:top-.04,color:GLASS_LIGHT,depth:.015});
+  const room=context.random(700+Math.round(x*8+y*113));
+  if(room>.48)lights.fill(Math.round((room-.40)*396),start);
   for(const edge of [left,right])frontPanel(context,{x0:edge-.045,x1:edge+.045,y0:y-.04,y1:top+.05,color:sash,depth:.025});
   for(const edge of [y,top])frontPanel(context,{x0:left-.045,x1:right+.045,y0:edge-.045,y1:edge+.045,color:sash,depth:.025});
   frontPanel(context,{x0:x-.025,x1:x+.025,y0:y,y1:top,color:sash,depth:.03});
@@ -304,7 +310,7 @@ function writeCasa(bk:Bucket,s0:CasaSpec):void{
 export function addCasa(s:CasaSpec):void{
   const key=Math.round(s.x/CHUNK)+'_'+Math.round(s.z/CHUNK);
   let bk=chunks.get(key);
-  if(!bk){bk={wall:newBuf(),roof:newBuf(),trim:newBuf()};chunks.set(key,bk);}
+  if(!bk){bk={wall:newBuf(),roof:newBuf(),trim:{...newBuf(),rooms:[]}};chunks.set(key,bk);}
   writeCasa(bk,s);
 }
 const toMesh=(b:Buf,m:THREE.Material,cast:boolean):THREE.Mesh|null=>{
@@ -314,6 +320,7 @@ const toMesh=(b:Buf,m:THREE.Material,cast:boolean):THREE.Mesh|null=>{
   g.setAttribute('normal',new THREE.Float32BufferAttribute(b.n,3));
   g.setAttribute('color',new THREE.Float32BufferAttribute(b.c,3));
   g.setAttribute('uv',new THREE.Float32BufferAttribute(b.uv,2));
+  if(b.rooms)g.setAttribute('room',new THREE.Uint8BufferAttribute(b.rooms,1,true));
   g.computeBoundingSphere();
   const mesh=new THREE.Mesh(g,m);mesh.castShadow=cast;mesh.receiveShadow=true;mesh.matrixAutoUpdate=false;
   return mesh;
@@ -342,7 +349,7 @@ function build():THREE.Group{
     {x:33,z:0,w:9.5,d:12,rot:0,floor:0,base:-.3,floors:1,color:5,flat:false,shop:0,seed:11},
     {x:43,z:0,w:9,d:12,rot:0,floor:0,base:-.3,floors:2,color:1,flat:true,shop:0,seed:13},
   ];
-  const bk:Bucket={wall:newBuf(),roof:newBuf(),trim:newBuf()};
+  const bk:Bucket={wall:newBuf(),roof:newBuf(),trim:{...newBuf(),rooms:[]}};
   for(const s of specs)writeCasa(bk,s);
   const g=new THREE.Group();
   for(const m of[toMesh(bk.wall,wallMat,true),toMesh(bk.roof,roofMat,true),toMesh(bk.trim,trimMat,false)])if(m){m.matrixAutoUpdate=true;g.add(m);}

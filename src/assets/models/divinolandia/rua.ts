@@ -1,3 +1,4 @@
+import {pavement} from './superficies.ts';
 import * as THREE from 'three';
 import {matte} from '../matte.ts';
 import {DIVINO} from '@/core/palette.ts';
@@ -28,16 +29,16 @@ import {drapePolys,type DrapeGrid} from './terreno.ts';
 // their wear by it — texturas.ts ROAD_TILE_U) and v the distance along the street.
 const lift=(c:string):THREE.Color=>new THREE.Color(c).multiplyScalar(1/.85);   // undo a multiply map's ~0.85 mean
 const off=(n:number)=>({polygonOffset:true,polygonOffsetFactor:-n,polygonOffsetUnits:-n});
-export const asphaltMat=matte({map:asfaltoTexture(DIVINO.asphalt,DIVINO.kerb),...off(4)});
-export const dirtRoadMat=matte({map:terraTexture(DIVINO.dirtRoad,DIVINO.pasture),...off(3)});
-export const settMat=matte({map:settTexture(),...off(5)});
-export const hexMat=matte({map:sextavadoTexture('cinza'),...off(5)});
-export const sidewalkMat=matte({map:calcadaRuaTexture(),...off(2)});
+export const asphaltMat=pavement({map:asfaltoTexture(DIVINO.asphalt,DIVINO.kerb),...off(4)});
+export const dirtRoadMat=pavement({map:terraTexture(DIVINO.dirtRoad,DIVINO.pasture),...off(3)});
+export const settMat=pavement({map:settTexture(),...off(5)});
+export const hexMat=pavement({map:sextavadoTexture('cinza'),...off(5)});
+export const sidewalkMat=pavement({map:calcadaRuaTexture(),...off(2)});
 const kerbMat=matte({color:0xf2f0ea,map:concretoTexture(),side:THREE.DoubleSide});
 const yellowMat=matte({color:lift(DIVINO.paintYellow),map:pinturaTexture(),...off(7)});
 const whiteMat=matte({color:lift(DIVINO.paintWhite),map:pinturaTexture(),...off(7)});
 // (a cut-out, not a blend: a transparent mesh this size costs a quarter of the frame rate)
-const vergeMat=matte({map:acostamentoTexture(DIVINO.dirtRoad),alphaTest:.5,...off(1)});
+const vergeMat=pavement({map:acostamentoTexture(DIVINO.dirtRoad),alphaTest:.5,...off(1)});
 
 // How far each surface is drawn above the terrain it is draped on (the world registers the
 // same heights as the ground people and wheels rest on — world/surface-lift.ts).

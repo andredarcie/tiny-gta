@@ -1,3 +1,4 @@
+import {lantern} from './superficies.ts';
 import * as THREE from 'three';
 import {matte} from '../matte.ts';
 
@@ -10,7 +11,7 @@ import {matte} from '../matte.ts';
 // and drops service cables to the houses.
 const concrete=matte({color:'#b9b5ab'}),arm=matte({color:'#8e8a82'}),porcelain=matte({color:'#e9e6df'});
 const black=matte({color:'#2a2a2c'}),tf=matte({color:'#8f969b'});
-export const lampHead=new THREE.MeshBasicMaterial({color:0xffe2b0});
+export const lampHead=lantern;
 export const POLE_H=10.5;
 export const wireMat=new THREE.LineBasicMaterial({color:0x1d1d1f});
 

@@ -952,6 +952,7 @@ export function updateCar(dt:number){
   if(!body||Math.abs(body.y-p.y)>.6){body=newBody(p.y);ud.body=body;}   // fresh car, or moved by someone else (a jump, a teleport)
   stepBody(body,groundHeight,px0,pz0,p.x,p.z,cur!.heading,dt,chassisOf(ud,bike));   // on the drawn paving
   p.y=body.y;
+  if(ud.contactShade)ud.contactShade.visible=body.air<.09;
   cur!.g.rotation.order='YXZ';
   cur!.g.rotation.set(-body.pitch,cur!.heading,body.roll+ud.lean);
   // A montanha "pesa": a gravidade na rampa segura a subida e puxa na descida, então

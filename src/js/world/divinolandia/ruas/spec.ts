@@ -27,7 +27,7 @@ export interface StreetSpec{
   trees:Tree[];
   crossHw?:number;            // half width of the cross streets (sidewalk gaps), default 3.6
   // concrete power poles along one kerb, every `every` m from `start` (skipping crossings)
-  poles?:{side:Side;start:number;every:number;transformers?:number[]};
+  poles?:{side:Side;start:number;every:number;transformers?:number[];positions?:Record<number,number>};
   // paving of the sidewalk stretches no lot covers (default cement), per side + block index
   gapWalk?:{side:Side;block:number;k:Paving}[];
   // stretches [s0,s1] of a side left alone: game sites / landmark models stand there
