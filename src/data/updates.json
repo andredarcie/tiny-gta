@@ -1,5 +1,11 @@
 [
   {
+    "id": "2026-12-20-interface-e-graficos",
+    "date": "2026-12-20",
+    "title": "Nova interface, minimapa 3D e grande melhoria gráfica",
+    "description": "O visual do jogo inteiro mudou: os menus de abertura, pausa, mapa completo, configurações e a roda de armas foram refeitos do zero com uma arte nova de Divinolândia ao entardecer e navegação por teclado ou toque. O HUD ficou mais limpo, com barra de vida discreta, estrelas de procurado renovadas e um minimapa levemente em 3D que acompanha a direção do carro, mostra os prédios e a Igreja Matriz em relevo e usa ícones novos para lojas, missões, casa e atividades. A cidade também recebeu uma grande melhoria gráfica: céu e iluminação de dia e noite mais reais, vitrais da Matriz acesos à noite, árvores, ruas e fachadas mais detalhadas, personagens com corpo mais natural e o Opala totalmente refinado."
+  },
+  {
     "id": "2026-11-03-dez-ruas",
     "date": "2026-11-03",
     "title": "Mais dez ruas casa por casa",
